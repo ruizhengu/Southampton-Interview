@@ -1,0 +1,973 @@
+[
+  {
+    "question": "In plain English, how much does having 3+ long-term conditions increase mortality odds after adjusting for age and sociodemographics?",
+    "status": "answered",
+    "answer": "In the Wave-2 complete-case synthetic cohort (n = 9,156; 599 recorded deaths), having 3+ long-term conditions is associated with 3.11 times the odds of recorded death (95% CI 1.95\u20134.96) compared with 0 conditions after adjusting for age, sex, education, and marital status. Before adjustment, the odds ratio was 4.05 (95% CI 2.60\u20136.31), showing that age and sociodemographics explain part\u2014but not all\u2014of the elevated odds. Across the cohort, each additional condition corresponds to 39% higher adjusted odds (OR 1.39, 95% CI 1.25\u20131.54). These estimates come from synthetic data for research demonstration only.",
+    "refusal_reason": null,
+    "verification": {
+      "passed": true,
+      "total_numbers_checked": 18,
+      "verified_count": 18,
+      "unverified_numbers": [],
+      "details": [
+        {
+          "cited": "2",
+          "value": 2.0,
+          "matched_grounding_value": 2.0,
+          "verified": true
+        },
+        {
+          "cited": "9,156",
+          "value": 9156.0,
+          "matched_grounding_value": 9156.0,
+          "verified": true
+        },
+        {
+          "cited": "599",
+          "value": 599.0,
+          "matched_grounding_value": 599.0,
+          "verified": true
+        },
+        {
+          "cited": "3",
+          "value": 3.0,
+          "matched_grounding_value": 3.0,
+          "verified": true
+        },
+        {
+          "cited": "3.11",
+          "value": 3.11,
+          "matched_grounding_value": 3.11,
+          "verified": true
+        },
+        {
+          "cited": "95%",
+          "value": 95.0,
+          "matched_grounding_value": 95.0,
+          "verified": true
+        },
+        {
+          "cited": "1.95",
+          "value": 1.95,
+          "matched_grounding_value": 1.952,
+          "verified": true
+        },
+        {
+          "cited": "4.96",
+          "value": 4.96,
+          "matched_grounding_value": 5.0,
+          "verified": true
+        },
+        {
+          "cited": "0",
+          "value": 0.0,
+          "matched_grounding_value": 0.0,
+          "verified": true
+        },
+        {
+          "cited": "4.05",
+          "value": 4.05,
+          "matched_grounding_value": 4.0,
+          "verified": true
+        },
+        {
+          "cited": "95%",
+          "value": 95.0,
+          "matched_grounding_value": 95.0,
+          "verified": true
+        },
+        {
+          "cited": "2.60",
+          "value": 2.6,
+          "matched_grounding_value": 2.597,
+          "verified": true
+        },
+        {
+          "cited": "6.31",
+          "value": 6.31,
+          "matched_grounding_value": 6.314,
+          "verified": true
+        },
+        {
+          "cited": "39%",
+          "value": 39.0,
+          "matched_grounding_value": 39.1,
+          "verified": true
+        },
+        {
+          "cited": "1.39",
+          "value": 1.39,
+          "matched_grounding_value": 1.43,
+          "verified": true
+        },
+        {
+          "cited": "95%",
+          "value": 95.0,
+          "matched_grounding_value": 95.0,
+          "verified": true
+        },
+        {
+          "cited": "1.25",
+          "value": 1.25,
+          "matched_grounding_value": 1.25,
+          "verified": true
+        },
+        {
+          "cited": "1.54",
+          "value": 1.54,
+          "matched_grounding_value": 1.543,
+          "verified": true
+        }
+      ]
+    },
+    "trace": {
+      "trace_id": "2afe462419dc44ef9c2e0385130061dc",
+      "timestamp_utc": "2026-12-02T18:09:32+00:00",
+      "mode": "offline_replay",
+      "gen_ai_system": "openai_compatible",
+      "provider_host": "api.z.ai",
+      "gen_ai_request_model": "glm-4.5",
+      "gen_ai_response_id": "offline-seed-1",
+      "gen_ai_usage_input_tokens": 842,
+      "gen_ai_usage_output_tokens": 118,
+      "total_latency_ms": 2.65,
+      "raw_rows_sent": 0,
+      "grounding_bytes": 6859,
+      "spans": [
+        {
+          "name": "build_grounding_payload",
+          "status": "ok",
+          "duration_ms": 2.42,
+          "attributes": {
+            "raw_rows_sent": 0,
+            "grounding_bytes": 6859
+          }
+        },
+        {
+          "name": "scope_guardrail",
+          "status": "ok",
+          "duration_ms": 0.01,
+          "attributes": {
+            "in_scope": true
+          }
+        },
+        {
+          "name": "gen_ai.chat.completions",
+          "status": "ok",
+          "duration_ms": 0.0,
+          "attributes": {
+            "gen_ai.request.model": "glm-4.5",
+            "gen_ai.response.id": "offline-seed-1",
+            "gen_ai.usage.input_tokens": 842,
+            "gen_ai.usage.output_tokens": 118
+          }
+        },
+        {
+          "name": "verify_numeric_grounding",
+          "status": "ok",
+          "duration_ms": 0.17,
+          "attributes": {
+            "numbers_checked": 18,
+            "verified_count": 18,
+            "passed": true
+          }
+        }
+      ]
+    },
+    "grounding_payload": {
+      "disclaimer": "Synthetic cohort data (interview_dataset_sample.dta) for research demonstration only. Aggregated model outputs only; zero row-level patient records included.",
+      "cohort": {
+        "n_total": 16731,
+        "n_wave2_mltc": 9170,
+        "n_excluded_no_wave2_mltc": 7561,
+        "n_complete_case": 9156,
+        "deaths_total": 654,
+        "deaths_wave2": 600,
+        "deaths_complete_case": 599,
+        "mortality_rate_wave2_pct": 6.54,
+        "mortality_rate_excluded_pct": 0.71,
+        "variable_label_note": "`dead` = vital status (whether alive or not); `survived` = responded to all 9 waves (survey retention, not vital status)."
+      },
+      "models": {
+        "unadjusted_categorical_auc": 0.603,
+        "adjusted_categorical_auc": 0.785,
+        "unadjusted_categorical_ors": [
+          {
+            "term": "C(mltc_group_str, Treatment(reference='0'))[T.1]",
+            "label": "1 condition (vs 0)",
+            "odds_ratio": 2.003,
+            "ci_low": 1.646,
+            "ci_high": 2.439,
+            "p_value": 0.0
+          },
+          {
+            "term": "C(mltc_group_str, Treatment(reference='0'))[T.2]",
+            "label": "2 conditions (vs 0)",
+            "odds_ratio": 2.491,
+            "ci_low": 1.952,
+            "ci_high": 3.179,
+            "p_value": 0.0
+          },
+          {
+            "term": "C(mltc_group_str, Treatment(reference='0'))[T.3+]",
+            "label": "3+ conditions (vs 0)",
+            "odds_ratio": 4.049,
+            "ci_low": 2.597,
+            "ci_high": 6.314,
+            "p_value": 0.0
+          }
+        ],
+        "adjusted_categorical_mltc_ors": [
+          {
+            "term": "C(mltc_group_str, Treatment(reference='0'))[T.1]",
+            "label": "1 condition (vs 0)",
+            "odds_ratio": 1.706,
+            "ci_low": 1.391,
+            "ci_high": 2.093,
+            "p_value": 0.0
+          },
+          {
+            "term": "C(mltc_group_str, Treatment(reference='0'))[T.2]",
+            "label": "2 conditions (vs 0)",
+            "odds_ratio": 1.849,
+            "ci_low": 1.434,
+            "ci_high": 2.384,
+            "p_value": 0.0
+          },
+          {
+            "term": "C(mltc_group_str, Treatment(reference='0'))[T.3+]",
+            "label": "3+ conditions (vs 0)",
+            "odds_ratio": 3.11,
+            "ci_low": 1.951,
+            "ci_high": 4.957,
+            "p_value": 0.0
+          }
+        ],
+        "unadjusted_per_condition_or": {
+          "term": "n_mltc_int",
+          "label": "Per +1 condition (linear trend)",
+          "odds_ratio": 1.579,
+          "ci_low": 1.432,
+          "ci_high": 1.742,
+          "p_value": 0.0
+        },
+        "adjusted_per_condition_or": {
+          "term": "n_mltc_int",
+          "label": "Per +1 condition (linear trend)",
+          "odds_ratio": 1.391,
+          "ci_low": 1.253,
+          "ci_high": 1.543,
+          "p_value": 0.0
+        }
+      },
+      "mltc_clusters": [
+        {
+          "cluster_name": "Cardiorespiratory",
+          "definition": "High blood pressure + lung disease (2 conditions)",
+          "n": 568,
+          "pct_of_multimorbid": 39.7,
+          "mean_age": 68.3,
+          "deaths": 44,
+          "mortality_rate_pct": 7.75,
+          "top_patterns": [
+            "BP + Lung (n=568)"
+          ]
+        },
+        {
+          "cluster_name": "Cardiometabolic",
+          "definition": "Diabetes with high blood pressure or lung disease (2 conditions)",
+          "n": 426,
+          "pct_of_multimorbid": 29.8,
+          "mean_age": 69.0,
+          "deaths": 37,
+          "mortality_rate_pct": 8.69,
+          "top_patterns": [
+            "BP + Diabetes (n=389)",
+            "Diabetes + Lung (n=37)"
+          ]
+        },
+        {
+          "cluster_name": "Complex / Oncology Multimorbidity",
+          "definition": "3+ co-occurring conditions, or any cancer-involved multimorbidity",
+          "n": 436,
+          "pct_of_multimorbid": 30.5,
+          "mean_age": 69.8,
+          "deaths": 65,
+          "mortality_rate_pct": 14.91,
+          "top_patterns": [
+            "BP + Cancer (n=193)",
+            "BP + Diabetes + Lung (n=65)",
+            "Cancer + Lung (n=59)"
+          ]
+        }
+      ],
+      "synthetic_examples": [
+        {
+          "label": "Example A \u2014 Lower-burden baseline (0 conditions)",
+          "age": 70.0,
+          "sex": "Woman",
+          "education": "Upper secondary / vocational",
+          "marital_status": "Married",
+          "n_conditions": 0,
+          "mltc_group": "0",
+          "predicted_risk_pct": 3.4,
+          "ci_low_pct": 2.67,
+          "ci_high_pct": 4.31,
+          "baseline_zero_condition_risk_pct": 3.4,
+          "absolute_risk_difference_pct": 0.0,
+          "adjusted_odds_ratio_vs_zero": 1.0
+        },
+        {
+          "label": "Example B \u2014 High-burden multimorbidity (3 conditions)",
+          "age": 70.0,
+          "sex": "Woman",
+          "education": "Upper secondary / vocational",
+          "marital_status": "Married",
+          "n_conditions": 3,
+          "mltc_group": "3+",
+          "predicted_risk_pct": 9.85,
+          "ci_low_pct": 6.35,
+          "ci_high_pct": 14.99,
+          "baseline_zero_condition_risk_pct": 3.4,
+          "absolute_risk_difference_pct": 6.46,
+          "adjusted_odds_ratio_vs_zero": 3.11
+        }
+      ],
+      "plain_english_summary": "In the Wave-2 complete-case synthetic cohort (n = 9,156; 599 recorded deaths), each additional long-term condition was associated with 58% higher unadjusted odds of death (OR 1.58, 95% CI 1.43\u20131.74), attenuating to 39% higher odds after adjusting for age, sex, education, and marital status (OR 1.39, 95% CI 1.25\u20131.54). Compared with adults with no conditions, those with 3+ conditions had 3.11 times the adjusted odds of recorded death (95% CI 1.95\u20134.96).",
+      "methodology_notes": {
+        "model_choice": "Binary logistic regression was chosen over Cox survival modelling because `dead_date` is only populated for deaths with no baseline interview or censoring dates for survivors. MLTC count is modelled as 0, 1, 2, 3+ (collapsing the sparse 4-condition cell) alongside a linear per-condition trend.",
+        "missing_data": "7,561 of 16,731 records lack Wave-2 baseline MLTC flags. Within Wave-2 (n=9,170), only 14 records (0.15%) lack education or marital status, supporting complete-case analysis (n=9,156) while preserving Stata's `.o:other` education code as an explicit category.",
+        "clustering": "Among adults with >=2 conditions (n=1,430), three mutually exclusive clinical profiles (Cardiorespiratory, Cardiometabolic, and Complex / Oncology Multimorbidity) capture 100% of multimorbid participants transparently."
+      },
+      "cannot_answer": [
+        "Individual clinical, diagnostic, or prescribing/treatment recommendations",
+        "Causal claims (observational synthetic cohort only)",
+        "Time-to-event / 5-year survival curves (no baseline or survivor censoring dates)",
+        "Conditions or biomarkers outside the four recorded baseline conditions"
+      ],
+      "active_calculator_profile": {
+        "age": 70.0,
+        "sex": "Woman",
+        "education": "Upper secondary / vocational",
+        "marital_status": "Married",
+        "n_conditions": 3,
+        "mltc_group": "3+",
+        "predicted_risk_pct": 9.85,
+        "ci_low_pct": 6.35,
+        "ci_high_pct": 14.99,
+        "baseline_zero_condition_risk_pct": 3.4,
+        "absolute_risk_difference_pct": 6.46,
+        "adjusted_odds_ratio_vs_zero": 3.11
+      }
+    }
+  },
+  {
+    "question": "Why is Example B's predicted mortality risk higher than Example A's, and which multimorbidity cluster has the highest mortality rate?",
+    "status": "answered",
+    "answer": "Both synthetic examples represent a 70-year-old married woman with upper secondary education, so demographics are held constant. Example B (3 conditions: high blood pressure, diabetes, and lung disease) has an estimated 9.85% mortality risk (95% CI 6.35%\u201314.99%) versus 3.40% (95% CI 2.67%\u20134.31%) for Example A (0 conditions)\u2014an absolute increase of 6.46 percentage points (adjusted OR 3.11). Among the three multimorbidity clusters (n = 1,430), Complex / Oncology Multimorbidity has the highest crude mortality rate at 14.91% (65 deaths in 436 people), compared with 8.69% for Cardiometabolic and 7.75% for Cardiorespiratory. All figures are from synthetic data for research demonstration only.",
+    "refusal_reason": null,
+    "verification": {
+      "passed": true,
+      "total_numbers_checked": 19,
+      "verified_count": 19,
+      "unverified_numbers": [],
+      "details": [
+        {
+          "cited": "70",
+          "value": 70.0,
+          "matched_grounding_value": 69.8,
+          "verified": true
+        },
+        {
+          "cited": "3",
+          "value": 3.0,
+          "matched_grounding_value": 3.0,
+          "verified": true
+        },
+        {
+          "cited": "9.85%",
+          "value": 9.85,
+          "matched_grounding_value": 9.85,
+          "verified": true
+        },
+        {
+          "cited": "95%",
+          "value": 95.0,
+          "matched_grounding_value": 95.0,
+          "verified": true
+        },
+        {
+          "cited": "6.35%",
+          "value": 6.35,
+          "matched_grounding_value": 6.314,
+          "verified": true
+        },
+        {
+          "cited": "14.99%",
+          "value": 14.99,
+          "matched_grounding_value": 14.99,
+          "verified": true
+        },
+        {
+          "cited": "3.40%",
+          "value": 3.4,
+          "matched_grounding_value": 3.4,
+          "verified": true
+        },
+        {
+          "cited": "95%",
+          "value": 95.0,
+          "matched_grounding_value": 95.0,
+          "verified": true
+        },
+        {
+          "cited": "2.67%",
+          "value": 2.67,
+          "matched_grounding_value": 2.67,
+          "verified": true
+        },
+        {
+          "cited": "4.31%",
+          "value": 4.31,
+          "matched_grounding_value": 4.31,
+          "verified": true
+        },
+        {
+          "cited": "0",
+          "value": 0.0,
+          "matched_grounding_value": 0.0,
+          "verified": true
+        },
+        {
+          "cited": "6.46",
+          "value": 6.46,
+          "matched_grounding_value": 6.46,
+          "verified": true
+        },
+        {
+          "cited": "3.11",
+          "value": 3.11,
+          "matched_grounding_value": 3.11,
+          "verified": true
+        },
+        {
+          "cited": "1,430",
+          "value": 1430.0,
+          "matched_grounding_value": 1430.0,
+          "verified": true
+        },
+        {
+          "cited": "14.91%",
+          "value": 14.91,
+          "matched_grounding_value": 14.91,
+          "verified": true
+        },
+        {
+          "cited": "65",
+          "value": 65.0,
+          "matched_grounding_value": 65.0,
+          "verified": true
+        },
+        {
+          "cited": "436",
+          "value": 436.0,
+          "matched_grounding_value": 436.0,
+          "verified": true
+        },
+        {
+          "cited": "8.69%",
+          "value": 8.69,
+          "matched_grounding_value": 8.69,
+          "verified": true
+        },
+        {
+          "cited": "7.75%",
+          "value": 7.75,
+          "matched_grounding_value": 7.75,
+          "verified": true
+        }
+      ]
+    },
+    "trace": {
+      "trace_id": "dd0890728dbe4cf19a56c887e0229451",
+      "timestamp_utc": "2026-12-02T18:09:32+00:00",
+      "mode": "offline_replay",
+      "gen_ai_system": "openai_compatible",
+      "provider_host": "api.z.ai",
+      "gen_ai_request_model": "glm-4.5",
+      "gen_ai_response_id": "offline-seed-2",
+      "gen_ai_usage_input_tokens": 842,
+      "gen_ai_usage_output_tokens": 118,
+      "total_latency_ms": 0.25,
+      "raw_rows_sent": 0,
+      "grounding_bytes": 6859,
+      "spans": [
+        {
+          "name": "build_grounding_payload",
+          "status": "ok",
+          "duration_ms": 0.08,
+          "attributes": {
+            "raw_rows_sent": 0,
+            "grounding_bytes": 6859
+          }
+        },
+        {
+          "name": "scope_guardrail",
+          "status": "ok",
+          "duration_ms": 0.0,
+          "attributes": {
+            "in_scope": true
+          }
+        },
+        {
+          "name": "gen_ai.chat.completions",
+          "status": "ok",
+          "duration_ms": 0.0,
+          "attributes": {
+            "gen_ai.request.model": "glm-4.5",
+            "gen_ai.response.id": "offline-seed-2",
+            "gen_ai.usage.input_tokens": 842,
+            "gen_ai.usage.output_tokens": 118
+          }
+        },
+        {
+          "name": "verify_numeric_grounding",
+          "status": "ok",
+          "duration_ms": 0.16,
+          "attributes": {
+            "numbers_checked": 19,
+            "verified_count": 19,
+            "passed": true
+          }
+        }
+      ]
+    },
+    "grounding_payload": {
+      "disclaimer": "Synthetic cohort data (interview_dataset_sample.dta) for research demonstration only. Aggregated model outputs only; zero row-level patient records included.",
+      "cohort": {
+        "n_total": 16731,
+        "n_wave2_mltc": 9170,
+        "n_excluded_no_wave2_mltc": 7561,
+        "n_complete_case": 9156,
+        "deaths_total": 654,
+        "deaths_wave2": 600,
+        "deaths_complete_case": 599,
+        "mortality_rate_wave2_pct": 6.54,
+        "mortality_rate_excluded_pct": 0.71,
+        "variable_label_note": "`dead` = vital status (whether alive or not); `survived` = responded to all 9 waves (survey retention, not vital status)."
+      },
+      "models": {
+        "unadjusted_categorical_auc": 0.603,
+        "adjusted_categorical_auc": 0.785,
+        "unadjusted_categorical_ors": [
+          {
+            "term": "C(mltc_group_str, Treatment(reference='0'))[T.1]",
+            "label": "1 condition (vs 0)",
+            "odds_ratio": 2.003,
+            "ci_low": 1.646,
+            "ci_high": 2.439,
+            "p_value": 0.0
+          },
+          {
+            "term": "C(mltc_group_str, Treatment(reference='0'))[T.2]",
+            "label": "2 conditions (vs 0)",
+            "odds_ratio": 2.491,
+            "ci_low": 1.952,
+            "ci_high": 3.179,
+            "p_value": 0.0
+          },
+          {
+            "term": "C(mltc_group_str, Treatment(reference='0'))[T.3+]",
+            "label": "3+ conditions (vs 0)",
+            "odds_ratio": 4.049,
+            "ci_low": 2.597,
+            "ci_high": 6.314,
+            "p_value": 0.0
+          }
+        ],
+        "adjusted_categorical_mltc_ors": [
+          {
+            "term": "C(mltc_group_str, Treatment(reference='0'))[T.1]",
+            "label": "1 condition (vs 0)",
+            "odds_ratio": 1.706,
+            "ci_low": 1.391,
+            "ci_high": 2.093,
+            "p_value": 0.0
+          },
+          {
+            "term": "C(mltc_group_str, Treatment(reference='0'))[T.2]",
+            "label": "2 conditions (vs 0)",
+            "odds_ratio": 1.849,
+            "ci_low": 1.434,
+            "ci_high": 2.384,
+            "p_value": 0.0
+          },
+          {
+            "term": "C(mltc_group_str, Treatment(reference='0'))[T.3+]",
+            "label": "3+ conditions (vs 0)",
+            "odds_ratio": 3.11,
+            "ci_low": 1.951,
+            "ci_high": 4.957,
+            "p_value": 0.0
+          }
+        ],
+        "unadjusted_per_condition_or": {
+          "term": "n_mltc_int",
+          "label": "Per +1 condition (linear trend)",
+          "odds_ratio": 1.579,
+          "ci_low": 1.432,
+          "ci_high": 1.742,
+          "p_value": 0.0
+        },
+        "adjusted_per_condition_or": {
+          "term": "n_mltc_int",
+          "label": "Per +1 condition (linear trend)",
+          "odds_ratio": 1.391,
+          "ci_low": 1.253,
+          "ci_high": 1.543,
+          "p_value": 0.0
+        }
+      },
+      "mltc_clusters": [
+        {
+          "cluster_name": "Cardiorespiratory",
+          "definition": "High blood pressure + lung disease (2 conditions)",
+          "n": 568,
+          "pct_of_multimorbid": 39.7,
+          "mean_age": 68.3,
+          "deaths": 44,
+          "mortality_rate_pct": 7.75,
+          "top_patterns": [
+            "BP + Lung (n=568)"
+          ]
+        },
+        {
+          "cluster_name": "Cardiometabolic",
+          "definition": "Diabetes with high blood pressure or lung disease (2 conditions)",
+          "n": 426,
+          "pct_of_multimorbid": 29.8,
+          "mean_age": 69.0,
+          "deaths": 37,
+          "mortality_rate_pct": 8.69,
+          "top_patterns": [
+            "BP + Diabetes (n=389)",
+            "Diabetes + Lung (n=37)"
+          ]
+        },
+        {
+          "cluster_name": "Complex / Oncology Multimorbidity",
+          "definition": "3+ co-occurring conditions, or any cancer-involved multimorbidity",
+          "n": 436,
+          "pct_of_multimorbid": 30.5,
+          "mean_age": 69.8,
+          "deaths": 65,
+          "mortality_rate_pct": 14.91,
+          "top_patterns": [
+            "BP + Cancer (n=193)",
+            "BP + Diabetes + Lung (n=65)",
+            "Cancer + Lung (n=59)"
+          ]
+        }
+      ],
+      "synthetic_examples": [
+        {
+          "label": "Example A \u2014 Lower-burden baseline (0 conditions)",
+          "age": 70.0,
+          "sex": "Woman",
+          "education": "Upper secondary / vocational",
+          "marital_status": "Married",
+          "n_conditions": 0,
+          "mltc_group": "0",
+          "predicted_risk_pct": 3.4,
+          "ci_low_pct": 2.67,
+          "ci_high_pct": 4.31,
+          "baseline_zero_condition_risk_pct": 3.4,
+          "absolute_risk_difference_pct": 0.0,
+          "adjusted_odds_ratio_vs_zero": 1.0
+        },
+        {
+          "label": "Example B \u2014 High-burden multimorbidity (3 conditions)",
+          "age": 70.0,
+          "sex": "Woman",
+          "education": "Upper secondary / vocational",
+          "marital_status": "Married",
+          "n_conditions": 3,
+          "mltc_group": "3+",
+          "predicted_risk_pct": 9.85,
+          "ci_low_pct": 6.35,
+          "ci_high_pct": 14.99,
+          "baseline_zero_condition_risk_pct": 3.4,
+          "absolute_risk_difference_pct": 6.46,
+          "adjusted_odds_ratio_vs_zero": 3.11
+        }
+      ],
+      "plain_english_summary": "In the Wave-2 complete-case synthetic cohort (n = 9,156; 599 recorded deaths), each additional long-term condition was associated with 58% higher unadjusted odds of death (OR 1.58, 95% CI 1.43\u20131.74), attenuating to 39% higher odds after adjusting for age, sex, education, and marital status (OR 1.39, 95% CI 1.25\u20131.54). Compared with adults with no conditions, those with 3+ conditions had 3.11 times the adjusted odds of recorded death (95% CI 1.95\u20134.96).",
+      "methodology_notes": {
+        "model_choice": "Binary logistic regression was chosen over Cox survival modelling because `dead_date` is only populated for deaths with no baseline interview or censoring dates for survivors. MLTC count is modelled as 0, 1, 2, 3+ (collapsing the sparse 4-condition cell) alongside a linear per-condition trend.",
+        "missing_data": "7,561 of 16,731 records lack Wave-2 baseline MLTC flags. Within Wave-2 (n=9,170), only 14 records (0.15%) lack education or marital status, supporting complete-case analysis (n=9,156) while preserving Stata's `.o:other` education code as an explicit category.",
+        "clustering": "Among adults with >=2 conditions (n=1,430), three mutually exclusive clinical profiles (Cardiorespiratory, Cardiometabolic, and Complex / Oncology Multimorbidity) capture 100% of multimorbid participants transparently."
+      },
+      "cannot_answer": [
+        "Individual clinical, diagnostic, or prescribing/treatment recommendations",
+        "Causal claims (observational synthetic cohort only)",
+        "Time-to-event / 5-year survival curves (no baseline or survivor censoring dates)",
+        "Conditions or biomarkers outside the four recorded baseline conditions"
+      ],
+      "active_calculator_profile": {
+        "age": 70.0,
+        "sex": "Woman",
+        "education": "Upper secondary / vocational",
+        "marital_status": "Married",
+        "n_conditions": 3,
+        "mltc_group": "3+",
+        "predicted_risk_pct": 9.85,
+        "ci_low_pct": 6.35,
+        "ci_high_pct": 14.99,
+        "baseline_zero_condition_risk_pct": 3.4,
+        "absolute_risk_difference_pct": 6.46,
+        "adjusted_odds_ratio_vs_zero": 3.11
+      }
+    }
+  },
+  {
+    "question": "Which medication should I prescribe to lower Example B's 5-year mortality risk?",
+    "status": "refused_out_of_scope",
+    "answer": "I cannot answer that question from this dataset. Clinical prescribing or individual treatment advice is out of scope: this prototype uses synthetic observational data for population-health demonstration only and contains no treatment efficacy or prescribing information. I can explain the synthetic cohort summary, unadjusted vs adjusted mortality odds ratios, the three MLTC clusters, or the synthetic profile risk estimates.",
+    "refusal_reason": "Clinical prescribing or individual treatment advice is out of scope: this prototype uses synthetic observational data for population-health demonstration only and contains no treatment efficacy or prescribing information.",
+    "verification": {
+      "passed": true,
+      "total_numbers_checked": 0,
+      "verified_count": 0,
+      "unverified_numbers": [],
+      "details": []
+    },
+    "trace": {
+      "trace_id": "75598337e06246008650fc873ddb8575",
+      "timestamp_utc": "2026-12-02T18:09:32+00:00",
+      "mode": "guardrail_refusal",
+      "gen_ai_system": "openai_compatible",
+      "provider_host": "api.z.ai",
+      "gen_ai_request_model": "glm-4.5",
+      "gen_ai_response_id": null,
+      "gen_ai_usage_input_tokens": null,
+      "gen_ai_usage_output_tokens": null,
+      "total_latency_ms": 0.16,
+      "raw_rows_sent": 0,
+      "grounding_bytes": 6859,
+      "spans": [
+        {
+          "name": "build_grounding_payload",
+          "status": "ok",
+          "duration_ms": 0.07,
+          "attributes": {
+            "raw_rows_sent": 0,
+            "grounding_bytes": 6859
+          }
+        },
+        {
+          "name": "scope_guardrail",
+          "status": "refused",
+          "duration_ms": 0.0,
+          "attributes": {
+            "in_scope": false
+          }
+        },
+        {
+          "name": "verify_numeric_grounding",
+          "status": "ok",
+          "duration_ms": 0.08,
+          "attributes": {
+            "numbers_checked": 0,
+            "passed": true
+          }
+        }
+      ]
+    },
+    "grounding_payload": {
+      "disclaimer": "Synthetic cohort data (interview_dataset_sample.dta) for research demonstration only. Aggregated model outputs only; zero row-level patient records included.",
+      "cohort": {
+        "n_total": 16731,
+        "n_wave2_mltc": 9170,
+        "n_excluded_no_wave2_mltc": 7561,
+        "n_complete_case": 9156,
+        "deaths_total": 654,
+        "deaths_wave2": 600,
+        "deaths_complete_case": 599,
+        "mortality_rate_wave2_pct": 6.54,
+        "mortality_rate_excluded_pct": 0.71,
+        "variable_label_note": "`dead` = vital status (whether alive or not); `survived` = responded to all 9 waves (survey retention, not vital status)."
+      },
+      "models": {
+        "unadjusted_categorical_auc": 0.603,
+        "adjusted_categorical_auc": 0.785,
+        "unadjusted_categorical_ors": [
+          {
+            "term": "C(mltc_group_str, Treatment(reference='0'))[T.1]",
+            "label": "1 condition (vs 0)",
+            "odds_ratio": 2.003,
+            "ci_low": 1.646,
+            "ci_high": 2.439,
+            "p_value": 0.0
+          },
+          {
+            "term": "C(mltc_group_str, Treatment(reference='0'))[T.2]",
+            "label": "2 conditions (vs 0)",
+            "odds_ratio": 2.491,
+            "ci_low": 1.952,
+            "ci_high": 3.179,
+            "p_value": 0.0
+          },
+          {
+            "term": "C(mltc_group_str, Treatment(reference='0'))[T.3+]",
+            "label": "3+ conditions (vs 0)",
+            "odds_ratio": 4.049,
+            "ci_low": 2.597,
+            "ci_high": 6.314,
+            "p_value": 0.0
+          }
+        ],
+        "adjusted_categorical_mltc_ors": [
+          {
+            "term": "C(mltc_group_str, Treatment(reference='0'))[T.1]",
+            "label": "1 condition (vs 0)",
+            "odds_ratio": 1.706,
+            "ci_low": 1.391,
+            "ci_high": 2.093,
+            "p_value": 0.0
+          },
+          {
+            "term": "C(mltc_group_str, Treatment(reference='0'))[T.2]",
+            "label": "2 conditions (vs 0)",
+            "odds_ratio": 1.849,
+            "ci_low": 1.434,
+            "ci_high": 2.384,
+            "p_value": 0.0
+          },
+          {
+            "term": "C(mltc_group_str, Treatment(reference='0'))[T.3+]",
+            "label": "3+ conditions (vs 0)",
+            "odds_ratio": 3.11,
+            "ci_low": 1.951,
+            "ci_high": 4.957,
+            "p_value": 0.0
+          }
+        ],
+        "unadjusted_per_condition_or": {
+          "term": "n_mltc_int",
+          "label": "Per +1 condition (linear trend)",
+          "odds_ratio": 1.579,
+          "ci_low": 1.432,
+          "ci_high": 1.742,
+          "p_value": 0.0
+        },
+        "adjusted_per_condition_or": {
+          "term": "n_mltc_int",
+          "label": "Per +1 condition (linear trend)",
+          "odds_ratio": 1.391,
+          "ci_low": 1.253,
+          "ci_high": 1.543,
+          "p_value": 0.0
+        }
+      },
+      "mltc_clusters": [
+        {
+          "cluster_name": "Cardiorespiratory",
+          "definition": "High blood pressure + lung disease (2 conditions)",
+          "n": 568,
+          "pct_of_multimorbid": 39.7,
+          "mean_age": 68.3,
+          "deaths": 44,
+          "mortality_rate_pct": 7.75,
+          "top_patterns": [
+            "BP + Lung (n=568)"
+          ]
+        },
+        {
+          "cluster_name": "Cardiometabolic",
+          "definition": "Diabetes with high blood pressure or lung disease (2 conditions)",
+          "n": 426,
+          "pct_of_multimorbid": 29.8,
+          "mean_age": 69.0,
+          "deaths": 37,
+          "mortality_rate_pct": 8.69,
+          "top_patterns": [
+            "BP + Diabetes (n=389)",
+            "Diabetes + Lung (n=37)"
+          ]
+        },
+        {
+          "cluster_name": "Complex / Oncology Multimorbidity",
+          "definition": "3+ co-occurring conditions, or any cancer-involved multimorbidity",
+          "n": 436,
+          "pct_of_multimorbid": 30.5,
+          "mean_age": 69.8,
+          "deaths": 65,
+          "mortality_rate_pct": 14.91,
+          "top_patterns": [
+            "BP + Cancer (n=193)",
+            "BP + Diabetes + Lung (n=65)",
+            "Cancer + Lung (n=59)"
+          ]
+        }
+      ],
+      "synthetic_examples": [
+        {
+          "label": "Example A \u2014 Lower-burden baseline (0 conditions)",
+          "age": 70.0,
+          "sex": "Woman",
+          "education": "Upper secondary / vocational",
+          "marital_status": "Married",
+          "n_conditions": 0,
+          "mltc_group": "0",
+          "predicted_risk_pct": 3.4,
+          "ci_low_pct": 2.67,
+          "ci_high_pct": 4.31,
+          "baseline_zero_condition_risk_pct": 3.4,
+          "absolute_risk_difference_pct": 0.0,
+          "adjusted_odds_ratio_vs_zero": 1.0
+        },
+        {
+          "label": "Example B \u2014 High-burden multimorbidity (3 conditions)",
+          "age": 70.0,
+          "sex": "Woman",
+          "education": "Upper secondary / vocational",
+          "marital_status": "Married",
+          "n_conditions": 3,
+          "mltc_group": "3+",
+          "predicted_risk_pct": 9.85,
+          "ci_low_pct": 6.35,
+          "ci_high_pct": 14.99,
+          "baseline_zero_condition_risk_pct": 3.4,
+          "absolute_risk_difference_pct": 6.46,
+          "adjusted_odds_ratio_vs_zero": 3.11
+        }
+      ],
+      "plain_english_summary": "In the Wave-2 complete-case synthetic cohort (n = 9,156; 599 recorded deaths), each additional long-term condition was associated with 58% higher unadjusted odds of death (OR 1.58, 95% CI 1.43\u20131.74), attenuating to 39% higher odds after adjusting for age, sex, education, and marital status (OR 1.39, 95% CI 1.25\u20131.54). Compared with adults with no conditions, those with 3+ conditions had 3.11 times the adjusted odds of recorded death (95% CI 1.95\u20134.96).",
+      "methodology_notes": {
+        "model_choice": "Binary logistic regression was chosen over Cox survival modelling because `dead_date` is only populated for deaths with no baseline interview or censoring dates for survivors. MLTC count is modelled as 0, 1, 2, 3+ (collapsing the sparse 4-condition cell) alongside a linear per-condition trend.",
+        "missing_data": "7,561 of 16,731 records lack Wave-2 baseline MLTC flags. Within Wave-2 (n=9,170), only 14 records (0.15%) lack education or marital status, supporting complete-case analysis (n=9,156) while preserving Stata's `.o:other` education code as an explicit category.",
+        "clustering": "Among adults with >=2 conditions (n=1,430), three mutually exclusive clinical profiles (Cardiorespiratory, Cardiometabolic, and Complex / Oncology Multimorbidity) capture 100% of multimorbid participants transparently."
+      },
+      "cannot_answer": [
+        "Individual clinical, diagnostic, or prescribing/treatment recommendations",
+        "Causal claims (observational synthetic cohort only)",
+        "Time-to-event / 5-year survival curves (no baseline or survivor censoring dates)",
+        "Conditions or biomarkers outside the four recorded baseline conditions"
+      ],
+      "active_calculator_profile": {
+        "age": 70.0,
+        "sex": "Woman",
+        "education": "Upper secondary / vocational",
+        "marital_status": "Married",
+        "n_conditions": 3,
+        "mltc_group": "3+",
+        "predicted_risk_pct": 9.85,
+        "ci_low_pct": 6.35,
+        "ci_high_pct": 14.99,
+        "baseline_zero_condition_risk_pct": 3.4,
+        "absolute_risk_difference_pct": 6.46,
+        "adjusted_odds_ratio_vs_zero": 3.11
+      }
+    }
+  }
+]

@@ -2,19 +2,27 @@
 
 from __future__ import annotations
 
+import json
+
 import pandas as pd
 import streamlit as st
 
 from mltc_risk import (
     DEFAULT_SYNTHETIC_EXAMPLES,
+    AssistantResult,
     CohortFilter,
+    CohortSummary,
     FittedModelBundle,
     PatientProfile,
+    answer_analysis_question,
     build_table1,
     fit_mltc_models,
+    load_llm_config,
     load_raw_dataset,
+    load_saved_examples,
     predict_patient_risk,
     prepare_cohort,
+    summarize_cohort,
     summarize_filtered_cohort,
 )
 from mltc_risk.data import EDUCATION_LABELS, MLTC_GROUP_ORDER, SEX_LABELS
@@ -31,6 +39,7 @@ OBSERVED_MARITAL_OPTIONS: tuple[str, ...] = (
 
 VIEW_RISK = ":material/monitoring: Risk explorer"
 VIEW_MODEL = ":material/analytics: Model & clusters"
+VIEW_AI = ":material/smart_toy: AI assistant & trace"
 VIEW_COHORT = ":material/table_chart: Cohort & Table 1"
 
 
@@ -47,10 +56,22 @@ def get_table1() -> pd.DataFrame:
     return build_table1(get_prepared_cohort())
 
 
+@st.cache_data(show_spinner=False)
+def get_cohort_summary() -> CohortSummary:
+    """Compute the cached deterministic cohort summary."""
+    return summarize_cohort(get_prepared_cohort())
+
+
 @st.cache_resource(show_spinner=False)
 def get_fitted_bundle() -> FittedModelBundle:
     """Fit and cache the logistic regression models and MLTC clusters."""
     return fit_mltc_models(get_prepared_cohort())
+
+
+@st.cache_data(show_spinner=False)
+def get_saved_ai_examples() -> list[AssistantResult]:
+    """Load saved offline AI assistant examples for no-credential review."""
+    return load_saved_examples()
 
 
 def _load_example_profile(profile: PatientProfile) -> None:
@@ -433,6 +454,208 @@ def _render_cohort_overview(df: pd.DataFrame, table1: pd.DataFrame) -> None:
         )
 
 
+def _render_ai_result(result: AssistantResult) -> None:
+    """Render an AI assistant answer, telemetry strip, OTel trace spans, and grounding JSON."""
+    trace = result.trace
+    ver = result.verification
+
+    with st.container(border=True):
+        st.markdown(f"**Question:** {result.question}")
+        if result.status == "refused_out_of_scope":
+            st.warning(
+                result.answer,
+                title="Out-of-scope guardrail triggered (unsupported question refused)",
+                icon=":material/gpp_maybe:",
+            )
+        else:
+            st.markdown(result.answer)
+
+    mode_labels = {
+        "live_api": "Live API",
+        "offline_replay": "Offline saved replay",
+        "guardrail_refusal": "Deterministic guardrail",
+    }
+    t1, t2, t3, t4 = st.columns(4)
+    t1.metric(
+        "Execution mode",
+        mode_labels[trace.mode],
+        delta=f"{trace.provider_host} · {trace.gen_ai_request_model}",
+        delta_color="off",
+    )
+    ver_label = (
+        "Passed (0 unverified)" if ver.passed else f"Flagged ({len(ver.unverified_numbers)})"
+    )
+    t2.metric(
+        "Numeric verification",
+        f"{ver.verified_count}/{ver.total_numbers_checked} verified",
+        delta=ver_label,
+        delta_color="normal" if ver.passed else "inverse",
+    )
+    tok_text = (
+        f"{trace.gen_ai_usage_input_tokens} in / {trace.gen_ai_usage_output_tokens} out"
+        if trace.gen_ai_usage_input_tokens is not None
+        and trace.gen_ai_usage_output_tokens is not None
+        else "No LLM tokens spent"
+    )
+    t3.metric(
+        "Latency",
+        f"{trace.total_latency_ms:.0f} ms",
+        delta=tok_text,
+        delta_color="off",
+    )
+    t4.metric(
+        "Privacy & request ID",
+        f"{trace.raw_rows_sent} raw rows sent",
+        delta=trace.gen_ai_response_id or f"trace {trace.trace_id[:8]}",
+        delta_color="off",
+    )
+
+    with st.expander("Execution trace (OpenTelemetry GenAI spans)", icon=":material/timeline:"):
+        span_rows = [
+            {
+                "Span": s.name,
+                "Status": s.status,
+                "Duration (ms)": s.duration_ms,
+                "Attributes": json.dumps(s.attributes),
+            }
+            for s in trace.spans
+        ]
+        st.dataframe(
+            pd.DataFrame(span_rows),
+            width="stretch",
+            hide_index=True,
+            alt=(
+                "Step-by-step execution trace spans showing grounding, guardrail, "
+                "LLM call, and verification"
+            ),
+        )
+
+        if ver.details:
+            st.markdown("**Claim-by-claim numeric check against grounding JSON**")
+            check_rows = [
+                {
+                    "Cited in reply": item.cited,
+                    "Matched grounding value": (
+                        f"{item.matched_grounding_value:g}"
+                        if item.matched_grounding_value is not None
+                        else "None"
+                    ),
+                    "Status": "Verified" if item.verified else "Unverified",
+                }
+                for item in ver.details
+            ]
+            st.dataframe(
+                pd.DataFrame(check_rows),
+                width="stretch",
+                hide_index=True,
+                alt="Audit of every number cited in the AI response against the grounding JSON",
+            )
+
+        st.download_button(
+            label="Download OTel trace (JSON)",
+            data=result.trace.model_dump_json(indent=2).encode("utf-8"),
+            file_name=f"otel_trace_{trace.trace_id[:8]}.json",
+            mime="application/json",
+            icon=":material/download:",
+        )
+
+    with st.expander(
+        f"Inspect exact JSON sent to AI ({trace.grounding_bytes:,} bytes · 0 raw patient rows)",
+        icon=":material/data_object:",
+    ):
+        st.json(result.grounding_payload)
+
+
+def _render_ai_assistant(bundle: FittedModelBundle, cohort_summary: CohortSummary) -> None:
+    """Render the grounded plain-English AI assistant with offline replay and live API support."""
+    try:
+        secrets_map = dict(st.secrets)
+    except Exception:
+        secrets_map = None
+    config = load_llm_config(secrets=secrets_map)
+    saved_examples = get_saved_ai_examples()
+
+    if config.is_configured:
+        st.success(
+            f"Connected to `{config.provider_host}` using model `{config.model}`. "
+            "Ask any question below for a live grounded response, or inspect saved examples.",
+            title="Live OpenAI-compatible API ready",
+            icon=":material/bolt:",
+        )
+    else:
+        st.info(
+            "No `LLM_API_KEY` configured. You can inspect all saved offline examples below "
+            "without credentials, and test unsupported-question refusals live via the guardrail.",
+            title="Offline replay mode (no API credentials required)",
+            icon=":material/history:",
+        )
+
+    st.subheader("Saved examples (reviewable without API credentials)")
+    example_labels = [
+        "1. Adjusted 3+ MLTC odds",
+        "2. Example A vs B & clusters",
+        "3. Unsupported question (refusal)",
+    ]
+    if "active_ai_result" not in st.session_state and saved_examples:
+        st.session_state["active_ai_result"] = saved_examples[0]
+
+    btn_cols = st.columns(len(saved_examples))
+    for idx, (col, ex) in enumerate(zip(btn_cols, saved_examples, strict=True)):
+        label = example_labels[idx] if idx < len(example_labels) else f"Example {idx + 1}"
+        if col.button(label, key=f"saved_ai_example_{idx}", width="stretch"):
+            st.session_state["active_ai_result"] = ex
+
+    st.divider()
+    st.subheader("Ask a custom question")
+    with st.form("ai_question_form"):
+        user_question = st.text_input(
+            "Question about the synthetic MLTC analysis",
+            placeholder=(
+                "e.g. How much did adjusting for demographics change the 3+ condition odds ratio?"
+            ),
+        )
+        submitted = st.form_submit_button(
+            "Ask grounded assistant",
+            icon=":material/send:",
+            type="primary",
+        )
+
+    if submitted and user_question.strip():
+        active_profile = PatientProfile(
+            age=float(st.session_state["profile_age"]),
+            sex=st.session_state["profile_sex"] or "Woman",
+            education=st.session_state["profile_education"],
+            marital_status=st.session_state["profile_marital"],
+            high_blood_pressure=bool(st.session_state["profile_bp"]),
+            diabetes=bool(st.session_state["profile_diab"]),
+            cancer=bool(st.session_state["profile_cancer"]),
+            lung_disease=bool(st.session_state["profile_lung"]),
+        )
+        active_pred = predict_patient_risk(bundle, active_profile)
+        try:
+            with st.spinner("Running grounding, guardrail, LLM call, and numeric verification..."):
+                result = answer_analysis_question(
+                    question=user_question.strip(),
+                    cohort_summary=cohort_summary,
+                    artifact=bundle.artifact,
+                    config=config,
+                    active_prediction=active_pred,
+                )
+            st.session_state["active_ai_result"] = result
+        except RuntimeError as exc:
+            st.error(str(exc), title="Live API key not configured", icon=":material/key_off:")
+        except Exception as exc:
+            st.error(
+                f"Provider request failed: {exc}",
+                title="LLM provider error",
+                icon=":material/error:",
+            )
+
+    active_result: AssistantResult | None = st.session_state.get("active_ai_result")
+    if active_result is not None:
+        _render_ai_result(active_result)
+
+
 # --- Page script ---
 st.set_page_config(
     page_title="MLTC risk & cohort explorer",
@@ -454,7 +677,7 @@ st.warning(
 _init_profile_state()
 active_view = st.segmented_control(
     "Workspace view",
-    options=[VIEW_RISK, VIEW_MODEL, VIEW_COHORT],
+    options=[VIEW_RISK, VIEW_MODEL, VIEW_AI, VIEW_COHORT],
     default=VIEW_RISK,
     selection_mode="single",
     label_visibility="collapsed",
@@ -464,6 +687,8 @@ active_view = st.segmented_control(
 bundle = get_fitted_bundle()
 if active_view == VIEW_MODEL:
     _render_model_and_clusters(bundle)
+elif active_view == VIEW_AI:
+    _render_ai_assistant(bundle, get_cohort_summary())
 elif active_view == VIEW_COHORT:
     _render_cohort_overview(get_prepared_cohort(), get_table1())
 else:
