@@ -855,9 +855,10 @@ def answer_analysis_question(
                 fn_name = tc.function.name
                 try:
                     parsed_args = json.loads(tc.function.arguments or "{}")
-                except json.JSONDecodeError as exc:
-                    parsed_args = {}
-                    err_payload = {"error": f"Invalid JSON arguments: {exc}"}
+                    if not isinstance(parsed_args, dict):
+                        raise ValueError("Tool arguments must be a JSON object.")
+                except (json.JSONDecodeError, ValueError) as exc:
+                    err_payload = {"error": f"Invalid tool arguments: {exc}"}
                     messages.append(
                         {
                             "role": "tool",
@@ -1047,6 +1048,46 @@ def answer_analysis_question(
             limitation_note=(
                 f"LLM provider unavailable ({type(exc).__name__}); displaying verified "
                 "deterministic summary from synthetic cohort data."
+            ),
+            verification=fallback_ver,
+            trace=trace,
+            grounding_payload=evidence_pool,
+        )
+
+    if not final_answer_text.strip():
+        spans.append(
+            TraceSpan(
+                name="agent_budget_exhausted",
+                status="error",
+                duration_ms=0.0,
+                attributes={"max_rounds": MAX_AGENT_ROUNDS},
+            )
+        )
+        fallback_text = _build_deterministic_fallback_answer(artifact, active_prediction)
+        fallback_ver = verify_numeric_grounding(fallback_text, evidence_pool)
+        trace = ExecutionTrace(
+            trace_id=trace_id,
+            timestamp_utc=timestamp_utc,
+            mode="deterministic_fallback",
+            provider_host=config.provider_host,
+            gen_ai_request_model=config.model,
+            gen_ai_response_id=last_response_id,
+            gen_ai_usage_input_tokens=total_in_tokens if has_token_usage else None,
+            gen_ai_usage_output_tokens=total_out_tokens if has_token_usage else None,
+            tool_calls_count=tool_calls_count,
+            repair_attempts=repair_attempts,
+            total_latency_ms=round((time.perf_counter() - trace_start) * 1000, 2),
+            grounding_bytes=len(json.dumps(evidence_pool).encode("utf-8")),
+            spans=spans,
+        )
+        return AssistantResult(
+            question=question,
+            status="deterministic_fallback",
+            answer=fallback_text,
+            evidence_sources=["deterministic_model_summary"],
+            limitation_note=(
+                "Agent reached its round budget without submitting a final answer; "
+                "displaying verified deterministic summary from synthetic cohort data."
             ),
             verification=fallback_ver,
             trace=trace,

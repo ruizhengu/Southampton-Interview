@@ -12,6 +12,7 @@ from mltc_risk import (
     CohortFilter,
     CohortSummary,
     FittedModelBundle,
+    LLMConfig,
     PatientProfile,
     answer_analysis_question,
     build_table1,
@@ -605,7 +606,7 @@ def _run_live_or_guardrail_query(
     df: pd.DataFrame,
     bundle: FittedModelBundle,
     cohort_summary: CohortSummary,
-    config,
+    config: LLMConfig,
 ) -> None:
     """Execute a question through the bounded 4-tool agent and store the result."""
     active_profile: PatientProfile = st.session_state["saved_profile"]

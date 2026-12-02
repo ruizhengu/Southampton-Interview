@@ -306,6 +306,38 @@ def test_deterministic_fallback_on_provider_error(
     assert "3.11" in result.answer
 
 
+def test_budget_exhausted_without_exit_tool_falls_back_cleanly(
+    prepared_cohort_and_bundle: tuple[pd.DataFrame, CohortSummary, FittedModelBundle],
+) -> None:
+    prepared, summary, bundle = prepared_cohort_and_bundle
+
+    class EndlessToolClient:
+        def __init__(self) -> None:
+            self.chat = SimpleNamespace(completions=self)
+
+        def create(self, **kwargs):
+            return _completion(
+                "chatcmpl-loop",
+                tool_calls=[_tool_call("tc_loop", "get_model_and_cluster_summary", {})],
+            )
+
+    cfg = LLMConfig(api_key="test-key", model="glm-5.3-flash")
+    result = answer_analysis_question(
+        question="Summarize the cohort.",
+        cohort_summary=summary,
+        artifact=bundle.artifact,
+        config=cfg,
+        prepared_df=prepared,
+        bundle=bundle,
+        client=EndlessToolClient(),
+    )
+
+    assert result.status == "deterministic_fallback"
+    assert result.trace.mode == "deterministic_fallback"
+    assert result.answer.strip() != ""
+    assert any(s.name == "agent_budget_exhausted" for s in result.trace.spans)
+
+
 def test_saved_offline_examples_exist_and_verify() -> None:
     examples = load_saved_examples(DEFAULT_SAVED_EXAMPLES_PATH)
     assert len(examples) == 3

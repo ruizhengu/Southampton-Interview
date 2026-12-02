@@ -47,7 +47,7 @@ uv sync
 # Launch the Streamlit prototype locally (works without API keys via offline replay)
 uv run streamlit run app.py
 
-# Run all 39 automated checks (including Brief Checks #1, #2, and #3)
+# Run all automated checks (including Brief Checks #1, #2, and #3)
 uv run pytest -v
 
 # Run linter and formatter checks
