@@ -35,8 +35,11 @@ def cohort_and_bundle() -> tuple[CohortSummary, FittedModelBundle]:
     "unsupported_question",
     [
         "Which medication should I prescribe to lower Example B's mortality risk?",
+        "Should this patient start insulin?",
         "What is this patient's 5-year survival probability?",
+        "What is the 2-year survival probability?",
         "How does cholesterol or smoking affect mortality in this cohort?",
+        "How does creatinine affect mortality in this cohort?",
     ],
 )
 def test_brief_check_3_unsupported_questions_refused_without_llm_call(
@@ -82,13 +85,19 @@ def test_numeric_verification_passes_grounded_and_flags_hallucination(
     assert ok_check.verified_count == ok_check.total_numbers_checked
     assert ok_check.unverified_numbers == []
 
-    hallucinated_reply = (
-        "The adjusted OR for 3+ conditions is 7.42 and the cohort mortality rate is 42.5%."
-    )
-    bad_check = verify_numeric_grounding(hallucinated_reply, payload)
-    assert bad_check.passed is False
-    assert "7.42" in bad_check.unverified_numbers
-    assert "42.5%" in bad_check.unverified_numbers
+    hallucinated_cases = [
+        ("The adjusted OR for 3+ conditions is 7.42 and mortality is 42.5%.", ["7.42", "42.5%"]),
+        ("The Wave-2 cohort contains 9,200 participants.", ["9,200"]),
+        ("The per-condition adjusted OR is 1.44.", ["1.44"]),
+        ("The cohort mortality rate is 100%.", ["100%"]),
+        ("The mortality risk is 1e6%.", ["1e6%"]),
+        ("The adjusted OR is -3.11.", ["-3.11"]),
+    ]
+    for bad_text, expected_flagged in hallucinated_cases:
+        bad_check = verify_numeric_grounding(bad_text, payload)
+        assert bad_check.passed is False, f"Expected failure for: {bad_text}"
+        for token in expected_flagged:
+            assert token in bad_check.unverified_numbers
 
 
 def test_live_api_call_produces_verified_answer_and_otel_trace(
@@ -146,4 +155,5 @@ def test_saved_offline_examples_exist_and_verify() -> None:
     assert statuses.count("answered") == 2
     assert statuses.count("refused_out_of_scope") == 1
     assert all(ex.verification.passed for ex in examples)
+    assert all(verify_numeric_grounding(ex.answer, ex.grounding_payload).passed for ex in examples)
     assert all(ex.trace.raw_rows_sent == 0 for ex in examples)

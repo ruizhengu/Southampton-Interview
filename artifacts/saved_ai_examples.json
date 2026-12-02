@@ -6,16 +6,10 @@
     "refusal_reason": null,
     "verification": {
       "passed": true,
-      "total_numbers_checked": 18,
-      "verified_count": 18,
+      "total_numbers_checked": 12,
+      "verified_count": 12,
       "unverified_numbers": [],
       "details": [
-        {
-          "cited": "2",
-          "value": 2.0,
-          "matched_grounding_value": 2.0,
-          "verified": true
-        },
         {
           "cited": "9,156",
           "value": 9156.0,
@@ -29,21 +23,9 @@
           "verified": true
         },
         {
-          "cited": "3",
-          "value": 3.0,
-          "matched_grounding_value": 3.0,
-          "verified": true
-        },
-        {
           "cited": "3.11",
           "value": 3.11,
           "matched_grounding_value": 3.11,
-          "verified": true
-        },
-        {
-          "cited": "95%",
-          "value": 95.0,
-          "matched_grounding_value": 95.0,
           "verified": true
         },
         {
@@ -55,25 +37,13 @@
         {
           "cited": "4.96",
           "value": 4.96,
-          "matched_grounding_value": 5.0,
-          "verified": true
-        },
-        {
-          "cited": "0",
-          "value": 0.0,
-          "matched_grounding_value": 0.0,
+          "matched_grounding_value": 4.957,
           "verified": true
         },
         {
           "cited": "4.05",
           "value": 4.05,
-          "matched_grounding_value": 4.0,
-          "verified": true
-        },
-        {
-          "cited": "95%",
-          "value": 95.0,
-          "matched_grounding_value": 95.0,
+          "matched_grounding_value": 4.049,
           "verified": true
         },
         {
@@ -97,19 +67,13 @@
         {
           "cited": "1.39",
           "value": 1.39,
-          "matched_grounding_value": 1.43,
-          "verified": true
-        },
-        {
-          "cited": "95%",
-          "value": 95.0,
-          "matched_grounding_value": 95.0,
+          "matched_grounding_value": 1.391,
           "verified": true
         },
         {
           "cited": "1.25",
           "value": 1.25,
-          "matched_grounding_value": 1.25,
+          "matched_grounding_value": 1.253,
           "verified": true
         },
         {
@@ -121,8 +85,8 @@
       ]
     },
     "trace": {
-      "trace_id": "2afe462419dc44ef9c2e0385130061dc",
-      "timestamp_utc": "2026-12-02T18:09:32+00:00",
+      "trace_id": "1f55bdace1df49ce8a054c5b9545393f",
+      "timestamp_utc": "2026-12-02T20:32:22+00:00",
       "mode": "offline_replay",
       "gen_ai_system": "openai_compatible",
       "provider_host": "api.z.ai",
@@ -130,17 +94,17 @@
       "gen_ai_response_id": "offline-seed-1",
       "gen_ai_usage_input_tokens": 842,
       "gen_ai_usage_output_tokens": 118,
-      "total_latency_ms": 2.65,
+      "total_latency_ms": 0.35,
       "raw_rows_sent": 0,
-      "grounding_bytes": 6859,
+      "grounding_bytes": 6892,
       "spans": [
         {
           "name": "build_grounding_payload",
           "status": "ok",
-          "duration_ms": 2.42,
+          "duration_ms": 0.12,
           "attributes": {
             "raw_rows_sent": 0,
-            "grounding_bytes": 6859
+            "grounding_bytes": 6892
           }
         },
         {
@@ -165,10 +129,10 @@
         {
           "name": "verify_numeric_grounding",
           "status": "ok",
-          "duration_ms": 0.17,
+          "duration_ms": 0.16,
           "attributes": {
-            "numbers_checked": 18,
-            "verified_count": 18,
+            "numbers_checked": 12,
+            "verified_count": 12,
             "passed": true
           }
         }
@@ -184,6 +148,7 @@
         "deaths_total": 654,
         "deaths_wave2": 600,
         "deaths_complete_case": 599,
+        "n_multimorbid_wave2": 1430,
         "mortality_rate_wave2_pct": 6.54,
         "mortality_rate_excluded_pct": 0.71,
         "variable_label_note": "`dead` = vital status (whether alive or not); `survived` = responded to all 9 waves (survey retention, not vital status)."
@@ -368,8 +333,8 @@
     "refusal_reason": null,
     "verification": {
       "passed": true,
-      "total_numbers_checked": 19,
-      "verified_count": 19,
+      "total_numbers_checked": 15,
+      "verified_count": 15,
       "unverified_numbers": [],
       "details": [
         {
@@ -379,27 +344,15 @@
           "verified": true
         },
         {
-          "cited": "3",
-          "value": 3.0,
-          "matched_grounding_value": 3.0,
-          "verified": true
-        },
-        {
           "cited": "9.85%",
           "value": 9.85,
           "matched_grounding_value": 9.85,
           "verified": true
         },
         {
-          "cited": "95%",
-          "value": 95.0,
-          "matched_grounding_value": 95.0,
-          "verified": true
-        },
-        {
           "cited": "6.35%",
           "value": 6.35,
-          "matched_grounding_value": 6.314,
+          "matched_grounding_value": 6.35,
           "verified": true
         },
         {
@@ -415,12 +368,6 @@
           "verified": true
         },
         {
-          "cited": "95%",
-          "value": 95.0,
-          "matched_grounding_value": 95.0,
-          "verified": true
-        },
-        {
           "cited": "2.67%",
           "value": 2.67,
           "matched_grounding_value": 2.67,
@@ -430,12 +377,6 @@
           "cited": "4.31%",
           "value": 4.31,
           "matched_grounding_value": 4.31,
-          "verified": true
-        },
-        {
-          "cited": "0",
-          "value": 0.0,
-          "matched_grounding_value": 0.0,
           "verified": true
         },
         {
@@ -465,7 +406,7 @@
         {
           "cited": "65",
           "value": 65.0,
-          "matched_grounding_value": 65.0,
+          "matched_grounding_value": 64.6,
           "verified": true
         },
         {
@@ -489,8 +430,8 @@
       ]
     },
     "trace": {
-      "trace_id": "dd0890728dbe4cf19a56c887e0229451",
-      "timestamp_utc": "2026-12-02T18:09:32+00:00",
+      "trace_id": "fb11c62e54d14283864e7b912c183bf0",
+      "timestamp_utc": "2026-12-02T20:32:22+00:00",
       "mode": "offline_replay",
       "gen_ai_system": "openai_compatible",
       "provider_host": "api.z.ai",
@@ -498,9 +439,9 @@
       "gen_ai_response_id": "offline-seed-2",
       "gen_ai_usage_input_tokens": 842,
       "gen_ai_usage_output_tokens": 118,
-      "total_latency_ms": 0.25,
+      "total_latency_ms": 0.21,
       "raw_rows_sent": 0,
-      "grounding_bytes": 6859,
+      "grounding_bytes": 6892,
       "spans": [
         {
           "name": "build_grounding_payload",
@@ -508,13 +449,13 @@
           "duration_ms": 0.08,
           "attributes": {
             "raw_rows_sent": 0,
-            "grounding_bytes": 6859
+            "grounding_bytes": 6892
           }
         },
         {
           "name": "scope_guardrail",
           "status": "ok",
-          "duration_ms": 0.0,
+          "duration_ms": 0.01,
           "attributes": {
             "in_scope": true
           }
@@ -533,10 +474,10 @@
         {
           "name": "verify_numeric_grounding",
           "status": "ok",
-          "duration_ms": 0.16,
+          "duration_ms": 0.11,
           "attributes": {
-            "numbers_checked": 19,
-            "verified_count": 19,
+            "numbers_checked": 15,
+            "verified_count": 15,
             "passed": true
           }
         }
@@ -552,6 +493,7 @@
         "deaths_total": 654,
         "deaths_wave2": 600,
         "deaths_complete_case": 599,
+        "n_multimorbid_wave2": 1430,
         "mortality_rate_wave2_pct": 6.54,
         "mortality_rate_excluded_pct": 0.71,
         "variable_label_note": "`dead` = vital status (whether alive or not); `survived` = responded to all 9 waves (survey retention, not vital status)."
@@ -742,8 +684,8 @@
       "details": []
     },
     "trace": {
-      "trace_id": "75598337e06246008650fc873ddb8575",
-      "timestamp_utc": "2026-12-02T18:09:32+00:00",
+      "trace_id": "130a4d98171247f89c47fbdd06d80083",
+      "timestamp_utc": "2026-12-02T20:32:22+00:00",
       "mode": "guardrail_refusal",
       "gen_ai_system": "openai_compatible",
       "provider_host": "api.z.ai",
@@ -751,9 +693,9 @@
       "gen_ai_response_id": null,
       "gen_ai_usage_input_tokens": null,
       "gen_ai_usage_output_tokens": null,
-      "total_latency_ms": 0.16,
+      "total_latency_ms": 0.11,
       "raw_rows_sent": 0,
-      "grounding_bytes": 6859,
+      "grounding_bytes": 6892,
       "spans": [
         {
           "name": "build_grounding_payload",
@@ -761,7 +703,7 @@
           "duration_ms": 0.07,
           "attributes": {
             "raw_rows_sent": 0,
-            "grounding_bytes": 6859
+            "grounding_bytes": 6892
           }
         },
         {
@@ -775,7 +717,7 @@
         {
           "name": "verify_numeric_grounding",
           "status": "ok",
-          "duration_ms": 0.08,
+          "duration_ms": 0.03,
           "attributes": {
             "numbers_checked": 0,
             "passed": true
@@ -793,6 +735,7 @@
         "deaths_total": 654,
         "deaths_wave2": 600,
         "deaths_complete_case": 599,
+        "n_multimorbid_wave2": 1430,
         "mortality_rate_wave2_pct": 6.54,
         "mortality_rate_excluded_pct": 0.71,
         "variable_label_note": "`dead` = vital status (whether alive or not); `survived` = responded to all 9 waves (survey retention, not vital status)."

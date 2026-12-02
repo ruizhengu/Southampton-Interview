@@ -74,8 +74,8 @@ def get_saved_ai_examples() -> list[AssistantResult]:
     return load_saved_examples()
 
 
-def _load_example_profile(profile: PatientProfile) -> None:
-    """Populate the interactive risk calculator state from a synthetic example."""
+def _sync_widgets_from_profile(profile: PatientProfile) -> None:
+    """Populate calculator widget keys from a PatientProfile."""
     st.session_state["profile_age"] = int(profile.age)
     st.session_state["profile_sex"] = profile.sex
     st.session_state["profile_education"] = profile.education
@@ -86,10 +86,16 @@ def _load_example_profile(profile: PatientProfile) -> None:
     st.session_state["profile_lung"] = profile.lung_disease
 
 
+def _load_example_profile(profile: PatientProfile) -> None:
+    """Persist the selected example profile and sync the interactive calculator widgets."""
+    st.session_state["saved_profile"] = profile
+    _sync_widgets_from_profile(profile)
+
+
 def _init_profile_state() -> None:
-    """Initialize interactive profile widget state from Example B on first run."""
-    if "profile_age" not in st.session_state:
-        _load_example_profile(DEFAULT_SYNTHETIC_EXAMPLES[1])
+    """Initialize the persistent profile snapshot (outside widget-owned state) on first run."""
+    if "saved_profile" not in st.session_state:
+        st.session_state["saved_profile"] = DEFAULT_SYNTHETIC_EXAMPLES[1]
 
 
 def _render_risk_explorer(bundle: FittedModelBundle) -> None:
@@ -149,6 +155,9 @@ def _render_risk_explorer(bundle: FittedModelBundle) -> None:
     st.divider()
     st.subheader("Interactive synthetic profile calculator")
 
+    if "profile_age" not in st.session_state:
+        _sync_widgets_from_profile(st.session_state["saved_profile"])
+
     with st.container(border=True):
         c1, c2, c3, c4 = st.columns(4)
         age = c1.slider(
@@ -193,6 +202,7 @@ def _render_risk_explorer(bundle: FittedModelBundle) -> None:
         cancer=cancer,
         lung_disease=lung,
     )
+    st.session_state["saved_profile"] = profile
     pred = predict_patient_risk(bundle, profile)
 
     r1, r2, r3, r4 = st.columns(4)
@@ -599,11 +609,14 @@ def _render_ai_assistant(bundle: FittedModelBundle, cohort_summary: CohortSummar
     if "active_ai_result" not in st.session_state and saved_examples:
         st.session_state["active_ai_result"] = saved_examples[0]
 
-    btn_cols = st.columns(len(saved_examples))
-    for idx, (col, ex) in enumerate(zip(btn_cols, saved_examples, strict=True)):
-        label = example_labels[idx] if idx < len(example_labels) else f"Example {idx + 1}"
-        if col.button(label, key=f"saved_ai_example_{idx}", width="stretch"):
-            st.session_state["active_ai_result"] = ex
+    if saved_examples:
+        btn_cols = st.columns(len(saved_examples))
+        for idx, (col, ex) in enumerate(zip(btn_cols, saved_examples, strict=True)):
+            label = example_labels[idx] if idx < len(example_labels) else f"Example {idx + 1}"
+            if col.button(label, key=f"saved_ai_example_{idx}", width="stretch"):
+                st.session_state["active_ai_result"] = ex
+    else:
+        st.info("No saved offline examples found. You can still ask questions below.")
 
     st.divider()
     st.subheader("Ask a custom question")
@@ -621,16 +634,7 @@ def _render_ai_assistant(bundle: FittedModelBundle, cohort_summary: CohortSummar
         )
 
     if submitted and user_question.strip():
-        active_profile = PatientProfile(
-            age=float(st.session_state["profile_age"]),
-            sex=st.session_state["profile_sex"] or "Woman",
-            education=st.session_state["profile_education"],
-            marital_status=st.session_state["profile_marital"],
-            high_blood_pressure=bool(st.session_state["profile_bp"]),
-            diabetes=bool(st.session_state["profile_diab"]),
-            cancer=bool(st.session_state["profile_cancer"]),
-            lung_disease=bool(st.session_state["profile_lung"]),
-        )
+        active_profile: PatientProfile = st.session_state["saved_profile"]
         active_pred = predict_patient_risk(bundle, active_profile)
         try:
             with st.spinner("Running grounding, guardrail, LLM call, and numeric verification..."):

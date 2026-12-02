@@ -40,68 +40,59 @@ STRICT RULES:
 6. Always remind the reader that results come from synthetic data for research demonstration only.
 """
 
-_OUT_OF_SCOPE_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+_OUT_OF_SCOPE_REGEX_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "Clinical prescribing or individual treatment advice is out of scope: this prototype uses "
         "synthetic observational data for population-health demonstration only and contains no "
         "treatment efficacy or prescribing information.",
-        (
-            "prescribe",
-            "prescription",
-            "dosage",
-            "dose",
-            "which drug",
-            "what drug",
-            "which medication",
-            "what medication",
-            "which medicine",
-            "treat this patient",
-            "treatment plan",
-            "clinical advice",
-            "diagnose",
-            "should i take",
-            "therapy",
+        re.compile(
+            r"\b("
+            r"prescrib\w*|dosage|dose|which drug|what drug|which medication|what medication|"
+            r"which medicine|treat this patient|treatment plan|clinical advice|diagnos\w*|"
+            r"should i take|therapy|"
+            r"start\s+(?:insulin|statins?|metformin|aspirin|medication|treatment)|"
+            r"should this patient\s+(?:start|stop|take)"
+            r")\b",
+            re.IGNORECASE,
         ),
     ),
     (
-        "Time-to-event survival estimates (such as 5-year or 10-year survival probabilities or "
+        "Time-to-event survival estimates (such as N-year survival probabilities or "
         "life expectancy) cannot be computed from this dataset because baseline interview dates "
         "and survivor censoring dates are not recorded.",
-        (
-            "5-year survival",
-            "five-year survival",
-            "10-year survival",
-            "ten-year survival",
-            "life expectancy",
-            "how long will",
-            "how many years will",
-            "median survival",
-            "survival curve",
-            "hazard ratio",
+        re.compile(
+            r"\b("
+            r"(?:\d+|one|two|three|five|ten)\s*-?\s*year\s+(?:survival|mortality\s+curve)|"
+            r"life expectancy|how long will|how many years will|"
+            r"median survival|survival curve|hazard ratio"
+            r")\b",
+            re.IGNORECASE,
         ),
     ),
     (
         "That variable or condition is not present in this dataset, which only includes age, sex, "
         "education, marital status, four baseline conditions (high blood pressure, diabetes, "
         "cancer, lung disease), unlabelled medication count, and recorded death status.",
-        (
-            "cholesterol",
-            "hba1c",
-            "blood test",
-            "smoking",
-            "bmi",
-            "body mass index",
-            "dementia",
-            "genetics",
-            "ethnicity",
-            "postcode",
-            "income",
+        re.compile(
+            r"\b("
+            r"cholesterol|hba1c|creatinine|egfr|troponin|blood test|smoking|bmi|"
+            r"body mass index|dementia|genetics|ethnicity|postcode|income"
+            r")\b",
+            re.IGNORECASE,
         ),
     ),
 )
 
-_NUMBER_PATTERN = re.compile(r"(?<![A-Za-z0-9_])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(%)?")
-_STRUCTURAL_NUMBERS: frozenset[float] = frozenset({0.0, 1.0, 2.0, 3.0, 4.0, 9.0, 95.0, 100.0})
+# Matches complete numeric literals including optional leading sign (not a range hyphen)
+# and scientific notation (e.g. -3.11, 1e6%, 9,156, 3.11).
+_NUMBER_PATTERN = re.compile(
+    r"(?<![A-Za-z0-9_])((?:(?<![0-9A-Za-z])-|(?<![0-9A-Za-z])\+)?(?:\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(?:[eE][+-]?\d+)?)(%)?"
+)
+_CI_CONTEXT_PATTERN = re.compile(r"^\s*(?:CI\b|confidence interval\b)", re.IGNORECASE)
+_WAVE_CONTEXT_PATTERN = re.compile(r"^\s*-?\s*waves?\b", re.IGNORECASE)
+_CONDITION_COUNT_CONTEXT_PATTERN = re.compile(
+    r"^\s*\+?\s*(?:long-term\s+)?conditions?\b", re.IGNORECASE
+)
 
 
 class LLMConfig(BaseModel):
@@ -215,6 +206,7 @@ def build_grounding_payload(
             "deaths_total": cohort_summary.deaths_total,
             "deaths_wave2": cohort_summary.deaths_wave2,
             "deaths_complete_case": artifact.adjusted_categorical.n_events,
+            "n_multimorbid_wave2": sum(c.n for c in artifact.clusters),
             "mortality_rate_wave2_pct": cohort_summary.mortality_rate_wave2_pct,
             "mortality_rate_excluded_pct": cohort_summary.mortality_rate_excluded_pct,
             "variable_label_note": (
@@ -292,33 +284,29 @@ def build_grounding_payload(
 
 def check_question_scope(question: str) -> tuple[bool, str | None]:
     """Deterministically flag out-of-scope clinical, survival-time, or unmeasured-data questions."""
-    normalized = question.strip().lower()
+    normalized = question.strip()
     if not normalized:
         return False, "Please enter a question about the synthetic MLTC cohort analysis."
 
-    for reason, keywords in _OUT_OF_SCOPE_RULES:
-        if any(keyword in normalized for keyword in keywords):
+    for reason, pattern in _OUT_OF_SCOPE_REGEX_RULES:
+        if pattern.search(normalized):
             return False, reason
 
     return True, None
 
 
 def _collect_grounding_numbers(obj: Any, acc: set[float]) -> None:
-    """Recursively collect numeric values (and derived %/OR-change equivalents) from JSON."""
-    if isinstance(obj, bool) or obj is None:
+    """Recursively collect structured numeric values (and derived %/OR-change equivalents)."""
+    if isinstance(obj, bool) or obj is None or isinstance(obj, str):
         return
     if isinstance(obj, int | float):
         val = float(obj)
         acc.add(val)
         if 0.0 < val < 1.0:
-            acc.add(round(val * 100, 2))
-        if 1.0 < val < 5.0:
+            acc.add(val * 100.0)
+        if 1.0 < val < 2.0:
             # Allow expressing OR 1.39 as "39% higher odds"
-            acc.add(round((val - 1.0) * 100, 1))
-        return
-    if isinstance(obj, str):
-        for match in _NUMBER_PATTERN.finditer(obj):
-            acc.add(float(match.group(1).replace(",", "")))
+            acc.add((val - 1.0) * 100.0)
         return
     if isinstance(obj, dict):
         for v in obj.values():
@@ -328,12 +316,43 @@ def _collect_grounding_numbers(obj: Any, acc: set[float]) -> None:
             _collect_grounding_numbers(item, acc)
 
 
+def _is_contextual_exemption(
+    raw_num: str,
+    suffix: str,
+    leading_text: str,
+    trailing_text: str,
+) -> bool:
+    """Allow structural numbers only in their explicit non-measurement contexts."""
+    if raw_num == "95" and suffix == "%" and _CI_CONTEXT_PATTERN.match(trailing_text):
+        return True
+    if raw_num == "9" and suffix == "" and _WAVE_CONTEXT_PATTERN.match(trailing_text):
+        return True
+    if raw_num == "2" and suffix == "" and re.search(r"wave[\s-]$", leading_text, re.IGNORECASE):
+        return True
+    return bool(
+        raw_num in {"0", "1", "2", "3", "4"}
+        and suffix == ""
+        and _CONDITION_COUNT_CONTEXT_PATTERN.match(trailing_text)
+    )
+
+
+def _matches_at_cited_precision(raw_num: str, val: float, candidate: float) -> bool:
+    """Match integer counts exactly; compare decimal estimates at their cited decimal precision."""
+    if "." not in raw_num:
+        if float(candidate).is_integer():
+            return val == candidate
+        return round(candidate) == val
+    decimals = len(raw_num.split(".", maxsplit=1)[1])
+    half_step = 0.5 * (10.0 ** (-decimals))
+    return abs(val - candidate) <= half_step + 1e-9
+
+
 def verify_numeric_grounding(
     answer_text: str,
     grounding_payload: dict[str, Any],
 ) -> VerificationResult:
     """Verify that every number cited in the AI answer matches the supplied grounding JSON."""
-    allowed: set[float] = set(_STRUCTURAL_NUMBERS)
+    allowed: set[float] = set()
     _collect_grounding_numbers(grounding_payload, allowed)
 
     details: list[NumberCheckItem] = []
@@ -343,13 +362,30 @@ def verify_numeric_grounding(
         raw_num = match.group(1)
         suffix = match.group(2) or ""
         cited = f"{raw_num}{suffix}"
-        val = float(raw_num.replace(",", ""))
+        leading = answer_text[: match.start()]
+        trailing = answer_text[match.end() :]
+
+        if _is_contextual_exemption(raw_num, suffix, leading, trailing):
+            continue
+
+        # Reject scientific notation outright rather than verifying partial fragments.
+        if "e" in raw_num.lower():
+            val = float(raw_num.replace(",", ""))
+            details.append(
+                NumberCheckItem(
+                    cited=cited, value=val, matched_grounding_value=None, verified=False
+                )
+            )
+            unverified.append(cited)
+            continue
+
+        clean_num = raw_num.replace(",", "")
+        val = float(clean_num)
 
         matched_val: float | None = None
         for candidate in allowed:
-            tol = max(0.05, 0.005 * abs(candidate))
-            if abs(val - candidate) <= tol:
-                matched_val = candidate
+            if _matches_at_cited_precision(clean_num, val, candidate):
+                matched_val = round(candidate, 4)
                 break
 
         is_ok = matched_val is not None
