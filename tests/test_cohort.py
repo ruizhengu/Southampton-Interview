@@ -55,6 +55,13 @@ def test_build_table1_rejects_unprepared_dataframe() -> None:
         build_table1(raw_df)
 
 
+def test_build_table1_handles_empty_dataframe(prepared_df: pd.DataFrame) -> None:
+    empty_table = build_table1(prepared_df.iloc[0:0].copy()).set_index("Characteristic")
+    assert empty_table.loc["Participants, n", "Full Cohort"] == "0"
+    assert empty_table.loc["Age (years), mean (SD)", "Full Cohort"] == "—"
+    assert empty_table.loc["Recorded death (`dead` = yes), n (%)", "Full Cohort"] == "0 (0.0%)"
+
+
 def test_filter_cohort_and_summarize_default_wave2(prepared_df: pd.DataFrame) -> None:
     stats = summarize_filtered_cohort(prepared_df)
     assert stats.n_matched == 9_170

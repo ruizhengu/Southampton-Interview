@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import pandas as pd
 from pydantic import BaseModel, Field, model_validator
 
@@ -104,12 +106,20 @@ def _fmt_count_pct(count: int, total: int) -> str:
     return f"{count:,} ({(count / total) * 100:.1f}%)"
 
 
-def _fmt_mean_sd(series: pd.Series) -> str:
+def _mean_sd(series: pd.Series) -> tuple[float | None, float | None]:
     valid = series.dropna()
     if valid.empty:
-        return "—"
+        return None, None
+    mean = float(valid.mean())
     sd = 0.0 if len(valid) == 1 else float(valid.std(ddof=1))
-    return f"{float(valid.mean()):.1f} ({sd:.1f})"
+    return mean, sd
+
+
+def _fmt_mean_sd(series: pd.Series) -> str:
+    mean, sd = _mean_sd(series)
+    if mean is None or sd is None:
+        return "—"
+    return f"{mean:.1f} ({sd:.1f})"
 
 
 def _fmt_median_iqr(series: pd.Series) -> str:
@@ -138,7 +148,7 @@ def build_table1(df: pd.DataFrame) -> pd.DataFrame:
 
     rows: list[dict[str, str]] = []
 
-    def add_row(section: str, characteristic: str, fn) -> None:
+    def add_row(section: str, characteristic: str, fn: Callable[[pd.DataFrame], str]) -> None:
         row: dict[str, str] = {"Section": section, "Characteristic": characteristic}
         for label, sub in cohorts:
             row[label] = fn(sub)
@@ -301,14 +311,9 @@ def summarize_filtered_cohort(
             condition_prevalence_pct={name: 0.0 for name in CONDITION_DISPLAY_NAMES.values()},
         )
 
-    valid_age = sub["age_baseline"].dropna()
-    age_mean = round(float(valid_age.mean()), 2) if not valid_age.empty else None
-    if len(valid_age) > 1:
-        age_sd: float | None = round(float(valid_age.std(ddof=1)), 2)
-    elif len(valid_age) == 1:
-        age_sd = 0.0
-    else:
-        age_sd = None
+    raw_mean, raw_sd = _mean_sd(sub["age_baseline"])
+    age_mean = round(raw_mean, 2) if raw_mean is not None else None
+    age_sd = round(raw_sd, 2) if raw_sd is not None else None
 
     deaths = int(sub["dead_bool"].sum())
     mortality_rate_pct = round((deaths / n_matched) * 100, 2)
