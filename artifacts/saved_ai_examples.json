@@ -85,8 +85,8 @@
       ]
     },
     "trace": {
-      "trace_id": "1f55bdace1df49ce8a054c5b9545393f",
-      "timestamp_utc": "2026-12-02T20:32:22+00:00",
+      "trace_id": "e16ca735346f40beb6447a044fed4427",
+      "timestamp_utc": "2026-12-02T20:43:18+00:00",
       "mode": "offline_replay",
       "gen_ai_system": "openai_compatible",
       "provider_host": "api.z.ai",
@@ -94,17 +94,17 @@
       "gen_ai_response_id": "offline-seed-1",
       "gen_ai_usage_input_tokens": 842,
       "gen_ai_usage_output_tokens": 118,
-      "total_latency_ms": 0.35,
+      "total_latency_ms": 0.36,
       "raw_rows_sent": 0,
-      "grounding_bytes": 6892,
+      "grounding_bytes": 6966,
       "spans": [
         {
           "name": "build_grounding_payload",
           "status": "ok",
-          "duration_ms": 0.12,
+          "duration_ms": 0.13,
           "attributes": {
             "raw_rows_sent": 0,
-            "grounding_bytes": 6892
+            "grounding_bytes": 6966
           }
         },
         {
@@ -129,7 +129,7 @@
         {
           "name": "verify_numeric_grounding",
           "status": "ok",
-          "duration_ms": 0.16,
+          "duration_ms": 0.17,
           "attributes": {
             "numbers_checked": 12,
             "verified_count": 12,
@@ -145,6 +145,8 @@
         "n_wave2_mltc": 9170,
         "n_excluded_no_wave2_mltc": 7561,
         "n_complete_case": 9156,
+        "n_dropped_complete_case": 14,
+        "pct_dropped_complete_case": 0.15,
         "deaths_total": 654,
         "deaths_wave2": 600,
         "deaths_complete_case": 599,
@@ -406,7 +408,7 @@
         {
           "cited": "65",
           "value": 65.0,
-          "matched_grounding_value": 64.6,
+          "matched_grounding_value": 65.0,
           "verified": true
         },
         {
@@ -430,8 +432,8 @@
       ]
     },
     "trace": {
-      "trace_id": "fb11c62e54d14283864e7b912c183bf0",
-      "timestamp_utc": "2026-12-02T20:32:22+00:00",
+      "trace_id": "caab162751744652b1b432e39af2495f",
+      "timestamp_utc": "2026-12-02T20:43:18+00:00",
       "mode": "offline_replay",
       "gen_ai_system": "openai_compatible",
       "provider_host": "api.z.ai",
@@ -439,9 +441,9 @@
       "gen_ai_response_id": "offline-seed-2",
       "gen_ai_usage_input_tokens": 842,
       "gen_ai_usage_output_tokens": 118,
-      "total_latency_ms": 0.21,
+      "total_latency_ms": 0.23,
       "raw_rows_sent": 0,
-      "grounding_bytes": 6892,
+      "grounding_bytes": 6966,
       "spans": [
         {
           "name": "build_grounding_payload",
@@ -449,7 +451,7 @@
           "duration_ms": 0.08,
           "attributes": {
             "raw_rows_sent": 0,
-            "grounding_bytes": 6892
+            "grounding_bytes": 6966
           }
         },
         {
@@ -474,7 +476,7 @@
         {
           "name": "verify_numeric_grounding",
           "status": "ok",
-          "duration_ms": 0.11,
+          "duration_ms": 0.13,
           "attributes": {
             "numbers_checked": 15,
             "verified_count": 15,
@@ -490,6 +492,8 @@
         "n_wave2_mltc": 9170,
         "n_excluded_no_wave2_mltc": 7561,
         "n_complete_case": 9156,
+        "n_dropped_complete_case": 14,
+        "pct_dropped_complete_case": 0.15,
         "deaths_total": 654,
         "deaths_wave2": 600,
         "deaths_complete_case": 599,
@@ -684,8 +688,8 @@
       "details": []
     },
     "trace": {
-      "trace_id": "130a4d98171247f89c47fbdd06d80083",
-      "timestamp_utc": "2026-12-02T20:32:22+00:00",
+      "trace_id": "cf6ff035b3114acb9fc4c425f2693c42",
+      "timestamp_utc": "2026-12-02T20:43:18+00:00",
       "mode": "guardrail_refusal",
       "gen_ai_system": "openai_compatible",
       "provider_host": "api.z.ai",
@@ -695,7 +699,7 @@
       "gen_ai_usage_output_tokens": null,
       "total_latency_ms": 0.11,
       "raw_rows_sent": 0,
-      "grounding_bytes": 6892,
+      "grounding_bytes": 6966,
       "spans": [
         {
           "name": "build_grounding_payload",
@@ -703,7 +707,7 @@
           "duration_ms": 0.07,
           "attributes": {
             "raw_rows_sent": 0,
-            "grounding_bytes": 6892
+            "grounding_bytes": 6966
           }
         },
         {
@@ -732,6 +736,8 @@
         "n_wave2_mltc": 9170,
         "n_excluded_no_wave2_mltc": 7561,
         "n_complete_case": 9156,
+        "n_dropped_complete_case": 14,
+        "pct_dropped_complete_case": 0.15,
         "deaths_total": 654,
         "deaths_wave2": 600,
         "deaths_complete_case": 599,

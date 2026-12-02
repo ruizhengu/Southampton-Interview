@@ -76,9 +76,9 @@ def test_numeric_verification_passes_grounded_and_flags_hallucination(
     )
 
     grounded_reply = (
-        "In the n = 9,156 complete-case cohort, 3+ conditions had an adjusted OR of 3.11 "
-        "(95% CI 1.95–4.96). Example B's predicted risk is 9.85%, and Complex / Oncology "
-        "Multimorbidity has 14.91% crude mortality."
+        "In the n = 9,156 complete-case cohort (dropping 14 records, 0.15%), 3+ conditions had "
+        "an adjusted OR of 3.11 (211% higher odds; 95% CI 1.95–4.96). Example B's predicted risk "
+        "is 9.85%, and Complex / Oncology Multimorbidity has 14.91% crude mortality."
     )
     ok_check = verify_numeric_grounding(grounded_reply, payload)
     assert ok_check.passed is True

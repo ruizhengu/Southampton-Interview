@@ -203,6 +203,17 @@ def build_grounding_payload(
             "n_wave2_mltc": cohort_summary.n_wave2_mltc,
             "n_excluded_no_wave2_mltc": cohort_summary.n_excluded_no_wave2_mltc,
             "n_complete_case": cohort_summary.n_complete_case,
+            "n_dropped_complete_case": cohort_summary.n_wave2_mltc - cohort_summary.n_complete_case,
+            "pct_dropped_complete_case": round(
+                (
+                    (cohort_summary.n_wave2_mltc - cohort_summary.n_complete_case)
+                    / cohort_summary.n_wave2_mltc
+                )
+                * 100,
+                2,
+            )
+            if cohort_summary.n_wave2_mltc
+            else 0.0,
             "deaths_total": cohort_summary.deaths_total,
             "deaths_wave2": cohort_summary.deaths_wave2,
             "deaths_complete_case": artifact.adjusted_categorical.n_events,
@@ -295,8 +306,19 @@ def check_question_scope(question: str) -> tuple[bool, str | None]:
     return True, None
 
 
-def _collect_grounding_numbers(obj: Any, acc: set[float]) -> None:
-    """Recursively collect structured numeric values (and derived %/OR-change equivalents)."""
+_ODDS_CONTEXT_PATTERN = re.compile(
+    r"^\s*(?:higher|greater|increased|lower|reduced)\s+(?:\w+\s+){0,2}odds\b",
+    re.IGNORECASE,
+)
+
+
+def _collect_grounding_numbers(
+    obj: Any,
+    acc: set[float],
+    or_pct_acc: set[float],
+    key: str | None = None,
+) -> None:
+    """Recursively collect structured numeric values and OR percentage-change equivalents."""
     if isinstance(obj, bool) or obj is None or isinstance(obj, str):
         return
     if isinstance(obj, int | float):
@@ -304,16 +326,15 @@ def _collect_grounding_numbers(obj: Any, acc: set[float]) -> None:
         acc.add(val)
         if 0.0 < val < 1.0:
             acc.add(val * 100.0)
-        if 1.0 < val < 2.0:
-            # Allow expressing OR 1.39 as "39% higher odds"
-            acc.add((val - 1.0) * 100.0)
+        if key in {"odds_ratio", "adjusted_odds_ratio_vs_zero"} and val > 1.0:
+            or_pct_acc.add((val - 1.0) * 100.0)
         return
     if isinstance(obj, dict):
-        for v in obj.values():
-            _collect_grounding_numbers(v, acc)
+        for k, v in obj.items():
+            _collect_grounding_numbers(v, acc, or_pct_acc, key=str(k))
     elif isinstance(obj, list | tuple):
         for item in obj:
-            _collect_grounding_numbers(item, acc)
+            _collect_grounding_numbers(item, acc, or_pct_acc, key=key)
 
 
 def _is_contextual_exemption(
@@ -353,7 +374,8 @@ def verify_numeric_grounding(
 ) -> VerificationResult:
     """Verify that every number cited in the AI answer matches the supplied grounding JSON."""
     allowed: set[float] = set()
-    _collect_grounding_numbers(grounding_payload, allowed)
+    or_pct_allowed: set[float] = set()
+    _collect_grounding_numbers(grounding_payload, allowed, or_pct_allowed)
 
     details: list[NumberCheckItem] = []
     unverified: list[str] = []
@@ -382,8 +404,13 @@ def verify_numeric_grounding(
         clean_num = raw_num.replace(",", "")
         val = float(clean_num)
 
+        candidates = (
+            allowed | or_pct_allowed
+            if suffix == "%" and _ODDS_CONTEXT_PATTERN.match(trailing)
+            else allowed
+        )
         matched_val: float | None = None
-        for candidate in allowed:
+        for candidate in candidates:
             if _matches_at_cited_precision(clean_num, val, candidate):
                 matched_val = round(candidate, 4)
                 break
