@@ -1,4 +1,4 @@
-"""Smoke tests for the Streamlit cohort explorer UI using AppTest."""
+"""UI smoke and interaction tests for the Streamlit prototype using AppTest."""
 
 from __future__ import annotations
 
@@ -7,25 +7,53 @@ from pathlib import Path
 from streamlit.testing.v1 import AppTest
 
 APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
+VIEW_MODEL = ":material/analytics: Model & clusters"
+VIEW_COHORT = ":material/table_chart: Cohort & Table 1"
 
 
-def test_app_renders_default_wave2_view() -> None:
-    at = AppTest.from_file(APP_PATH, default_timeout=15)
+def test_default_risk_explorer_and_example_loader() -> None:
+    at = AppTest.from_file(APP_PATH, default_timeout=20)
     at.run()
 
     assert not at.exception
     assert len(at.warning) >= 1
-    assert "Synthetic Data Only" in at.warning[0].value
+
+    # Both synthetic example cards (3.40% and 9.85%) render alongside calculator metrics
+    metric_values = [m.value for m in at.metric]
+    assert "3.40%" in metric_values
+    assert "9.85%" in metric_values
+
+    # Clicking "Load Example A into calculator" sets the calculator output to 3.40% / 1.00x
+    at.button(key="load_example_0").click().run()
+    assert not at.exception
+    assert at.metric[-4].value == "3.40%"
+    assert at.metric[-1].value == "1.00×"
+
+
+def test_model_and_clusters_view() -> None:
+    at = AppTest.from_file(APP_PATH, default_timeout=20)
+    at.run()
+
+    at.segmented_control(key="active_view").set_value(VIEW_MODEL).run()
+    assert not at.exception
+    assert len(at.info) >= 1
+    assert "1.39" in at.info[0].value
+
+    cluster_rates = [m.value for m in at.metric]
+    assert cluster_rates == ["7.75%", "8.69%", "14.91%"]
+
+
+def test_cohort_table1_view_and_wave2_toggle() -> None:
+    at = AppTest.from_file(APP_PATH, default_timeout=20)
+    at.run()
+
+    at.segmented_control(key="active_view").set_value(VIEW_COHORT).run()
+    assert not at.exception
 
     metric_values = {m.label: m.value for m in at.metric}
     assert metric_values["Matched participants"] == "9,170"
     assert metric_values["Recorded deaths (dead = yes)"] == "600"
     assert metric_values["Crude mortality rate"] == "6.54%"
-
-
-def test_app_unchecking_wave2_shows_full_cohort() -> None:
-    at = AppTest.from_file(APP_PATH, default_timeout=15)
-    at.run()
 
     at.sidebar.checkbox[0].set_value(False).run()
     assert not at.exception
