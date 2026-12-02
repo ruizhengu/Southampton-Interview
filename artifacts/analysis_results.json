@@ -346,8 +346,8 @@
   ],
   "plain_english_summary": "In the Wave-2 complete-case synthetic cohort (n = 9,156; 599 recorded deaths), each additional long-term condition was associated with 58% higher unadjusted odds of death (OR 1.58, 95% CI 1.43–1.74), attenuating to 39% higher odds after adjusting for age, sex, education, and marital status (OR 1.39, 95% CI 1.25–1.54). Compared with adults with no conditions, those with 3+ conditions had 3.11 times the adjusted odds of recorded death (95% CI 1.95–4.96).",
   "methodology_notes": {
-    "model_choice": "Binary logistic regression was chosen over Cox survival modelling because `dead_date` is only populated for deaths with no baseline interview or censoring dates for survivors. MLTC count is modelled as 0, 1, 2, 3+ (collapsing sparse n=11 at 4 conditions) alongside a linear per-condition trend.",
-    "missing_data": "7,561 of 16,731 records lack all Wave-2 baseline MLTC flags (7,560 also lack age and marital status). Within Wave-2 (n=9,170), only 14 records (0.15%) lack education or marital status, supporting complete-case analysis (n=9,156) while preserving Stata's `.o:other` education code as an explicit category.",
+    "model_choice": "Binary logistic regression was chosen over Cox survival modelling because `dead_date` is only populated for deaths with no baseline interview or censoring dates for survivors. MLTC count is modelled as 0, 1, 2, 3+ (collapsing the sparse 4-condition cell) alongside a linear per-condition trend.",
+    "missing_data": "7,561 of 16,731 records lack Wave-2 baseline MLTC flags. Within Wave-2 (n=9,170), only 14 records (0.15%) lack education or marital status, supporting complete-case analysis (n=9,156) while preserving Stata's `.o:other` education code as an explicit category.",
     "clustering": "Among adults with >=2 conditions (n=1,430), three mutually exclusive clinical profiles (Cardiorespiratory, Cardiometabolic, and Complex / Oncology Multimorbidity) capture 100% of multimorbid participants transparently."
   }
 }

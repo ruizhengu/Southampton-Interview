@@ -175,10 +175,9 @@ class AnalysisArtifact(BaseModel):
 
 @dataclass
 class FittedModelBundle:
-    """In-memory bundle holding fitted statsmodels results alongside the serialized artifact."""
+    """In-memory bundle holding the fitted adjusted model alongside the serialized artifact."""
 
     adjusted_categorical_result: BinaryResultsWrapper
-    unadjusted_categorical_result: BinaryResultsWrapper
     artifact: AnalysisArtifact
 
 
@@ -359,26 +358,25 @@ def _profile_to_row(
     )
 
 
-def predict_patient_risk(
-    bundle: FittedModelBundle,
+def _predict_from_result(
+    result: BinaryResultsWrapper,
     profile: PatientProfile,
 ) -> RiskPrediction:
-    """Predict adjusted mortality probability with 95% CI for a validated synthetic profile."""
     row = _profile_to_row(profile)
-    pred_frame = bundle.adjusted_categorical_result.get_prediction(row).summary_frame(alpha=0.05)
+    pred_frame = result.get_prediction(row).summary_frame(alpha=0.05)
 
     prob = float(pred_frame["predicted"].iloc[0])
     ci_low = float(pred_frame["ci_lower"].iloc[0])
     ci_high = float(pred_frame["ci_upper"].iloc[0])
 
     zero_row = _profile_to_row(profile, mltc_group_override="0")
-    zero_prob = float(bundle.adjusted_categorical_result.predict(zero_row).iloc[0])
+    zero_prob = float(result.predict(zero_row).iloc[0])
 
     if profile.mltc_group == "0":
         adj_or = 1.0
     else:
         term = f"C(mltc_group_str, Treatment(reference='0'))[T.{profile.mltc_group}]"
-        adj_or = float(np.exp(bundle.adjusted_categorical_result.params[term]))
+        adj_or = float(np.exp(result.params[term]))
 
     return RiskPrediction(
         profile=profile,
@@ -391,6 +389,14 @@ def predict_patient_risk(
         absolute_risk_difference_pct=round((prob - zero_prob) * 100, 2),
         adjusted_odds_ratio_vs_zero=round(adj_or, 3),
     )
+
+
+def predict_patient_risk(
+    bundle: FittedModelBundle,
+    profile: PatientProfile,
+) -> RiskPrediction:
+    """Predict adjusted mortality probability with 95% CI for a validated synthetic profile."""
+    return _predict_from_result(bundle.adjusted_categorical_result, profile)
 
 
 def fit_mltc_models(df: pd.DataFrame) -> FittedModelBundle:
@@ -413,6 +419,14 @@ def fit_mltc_models(df: pd.DataFrame) -> FittedModelBundle:
     adj_per_cond = next(e for e in adj_lin_summary.estimates if e.term == "n_mltc_int")
     adj_3plus = next(e for e in adj_cat_summary.estimates if e.term.endswith("[T.3+]"))
 
+    n_total = len(df)
+    n_wave2 = int(df["has_wave2_mltc"].sum())
+    n_excluded = n_total - n_wave2
+    n_cc = len(cc)
+    n_dropped_cc = n_wave2 - n_cc
+    dropped_pct = (n_dropped_cc / n_wave2 * 100) if n_wave2 else 0.0
+    n_multimorbid = sum(c.n for c in clusters)
+
     plain_english = (
         f"In the Wave-2 complete-case synthetic cohort (n = {adj_cat_summary.n_obs:,}; "
         f"{adj_cat_summary.n_events:,} recorded deaths), each additional long-term condition was "
@@ -430,41 +444,36 @@ def fit_mltc_models(df: pd.DataFrame) -> FittedModelBundle:
         "model_choice": (
             "Binary logistic regression was chosen over Cox survival modelling because `dead_date` "
             "is only populated for deaths with no baseline interview or censoring dates for "
-            "survivors. MLTC count is modelled as 0, 1, 2, 3+ (collapsing sparse n=11 at 4 "
-            "conditions) alongside a linear per-condition trend."
+            "survivors. MLTC count is modelled as 0, 1, 2, 3+ (collapsing the sparse 4-condition "
+            "cell) alongside a linear per-condition trend."
         ),
         "missing_data": (
-            "7,561 of 16,731 records lack all Wave-2 baseline MLTC flags (7,560 also lack age and "
-            "marital status). Within Wave-2 (n=9,170), only 14 records (0.15%) lack education or "
-            "marital status, supporting complete-case analysis (n=9,156) while preserving Stata's "
-            "`.o:other` education code as an explicit category."
+            f"{n_excluded:,} of {n_total:,} records lack Wave-2 baseline MLTC flags. Within "
+            f"Wave-2 (n={n_wave2:,}), only {n_dropped_cc:,} records ({dropped_pct:.2f}%) lack "
+            f"education or marital status, supporting complete-case analysis (n={n_cc:,}) while "
+            "preserving Stata's `.o:other` education code as an explicit category."
         ),
         "clustering": (
-            "Among adults with >=2 conditions (n=1,430), three mutually exclusive clinical "
-            "profiles (Cardiorespiratory, Cardiometabolic, and Complex / Oncology Multimorbidity) "
-            "capture 100% of multimorbid participants transparently."
+            f"Among adults with >=2 conditions (n={n_multimorbid:,}), three mutually exclusive "
+            "clinical profiles (Cardiorespiratory, Cardiometabolic, and Complex / Oncology "
+            "Multimorbidity) capture 100% of multimorbid participants transparently."
         ),
     }
 
-    placeholder_artifact = AnalysisArtifact(
+    synthetic_examples = [
+        _predict_from_result(res_adj_cat, example) for example in DEFAULT_SYNTHETIC_EXAMPLES
+    ]
+    artifact = AnalysisArtifact(
         unadjusted_categorical=unadj_cat_summary,
         adjusted_categorical=adj_cat_summary,
         unadjusted_linear=unadj_lin_summary,
         adjusted_linear=adj_lin_summary,
         clusters=clusters,
-        synthetic_examples=[],
+        synthetic_examples=synthetic_examples,
         plain_english_summary=plain_english,
         methodology_notes=methodology_notes,
     )
-    bundle = FittedModelBundle(
-        adjusted_categorical_result=res_adj_cat,
-        unadjusted_categorical_result=res_unadj_cat,
-        artifact=placeholder_artifact,
-    )
-    bundle.artifact.synthetic_examples = [
-        predict_patient_risk(bundle, example) for example in DEFAULT_SYNTHETIC_EXAMPLES
-    ]
-    return bundle
+    return FittedModelBundle(adjusted_categorical_result=res_adj_cat, artifact=artifact)
 
 
 def export_analysis_artifact(
