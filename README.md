@@ -7,10 +7,11 @@
 
 Prototype repository for the University of Southampton (HMAI) Research Fellow in AI Engineering and Commercialisation interview task.
 
-Current PR (`feat/setup-and-data-loader`) establishes:
-- Reproducible `uv`-managed Python project structure (`src/mltc_risk/`)
+Currently implemented:
+- Reproducible `uv`-managed Python package (`src/mltc_risk/`)
 - Typed Stata dataset ingestion with explicit handling of Wave-2 block missingness, Stata extended codes (`.o:other`), and `dead` vs `survived` variable labels
-- Deterministic cohort & missingness summary utilities and unit tests
+- Compact Table 1 cohort & missingness summary + validated aggregated-only cohort filtering
+- Interactive Streamlit app (`app.py`) ready for local execution or Streamlit Community Cloud deployment
 
 ## Quickstart
 
@@ -18,10 +19,11 @@ Current PR (`feat/setup-and-data-loader`) establishes:
 # Install dependencies (requires uv: https://docs.astral.sh/uv/)
 uv sync
 
-# Run unit tests
-uv run pytest
+# Launch the Streamlit prototype locally
+uv run streamlit run app.py
 
-# Run linter
+# Run tests and linter
+uv run pytest -v
 uv run ruff check .
 ```
 
