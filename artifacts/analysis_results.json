@@ -1,0 +1,353 @@
+{
+  "unadjusted_categorical": {
+    "name": "Unadjusted (Categorical MLTC)",
+    "n_obs": 9156,
+    "n_events": 599,
+    "roc_auc": 0.603,
+    "converged": true,
+    "estimates": [
+      {
+        "term": "C(mltc_group_str, Treatment(reference='0'))[T.1]",
+        "label": "1 condition (vs 0)",
+        "odds_ratio": 2.003,
+        "ci_low": 1.646,
+        "ci_high": 2.439,
+        "p_value": 0.0
+      },
+      {
+        "term": "C(mltc_group_str, Treatment(reference='0'))[T.2]",
+        "label": "2 conditions (vs 0)",
+        "odds_ratio": 2.491,
+        "ci_low": 1.952,
+        "ci_high": 3.179,
+        "p_value": 0.0
+      },
+      {
+        "term": "C(mltc_group_str, Treatment(reference='0'))[T.3+]",
+        "label": "3+ conditions (vs 0)",
+        "odds_ratio": 4.049,
+        "ci_low": 2.597,
+        "ci_high": 6.314,
+        "p_value": 0.0
+      }
+    ]
+  },
+  "adjusted_categorical": {
+    "name": "Adjusted (Categorical MLTC)",
+    "n_obs": 9156,
+    "n_events": 599,
+    "roc_auc": 0.785,
+    "converged": true,
+    "estimates": [
+      {
+        "term": "C(mltc_group_str, Treatment(reference='0'))[T.1]",
+        "label": "1 condition (vs 0)",
+        "odds_ratio": 1.706,
+        "ci_low": 1.391,
+        "ci_high": 2.093,
+        "p_value": 0.0
+      },
+      {
+        "term": "C(mltc_group_str, Treatment(reference='0'))[T.2]",
+        "label": "2 conditions (vs 0)",
+        "odds_ratio": 1.849,
+        "ci_low": 1.434,
+        "ci_high": 2.384,
+        "p_value": 0.0
+      },
+      {
+        "term": "C(mltc_group_str, Treatment(reference='0'))[T.3+]",
+        "label": "3+ conditions (vs 0)",
+        "odds_ratio": 3.11,
+        "ci_low": 1.951,
+        "ci_high": 4.957,
+        "p_value": 0.0
+      },
+      {
+        "term": "C(sex_clean, Treatment(reference='Woman'))[T.Man]",
+        "label": "Sex: Man (vs Woman)",
+        "odds_ratio": 1.758,
+        "ci_low": 1.458,
+        "ci_high": 2.118,
+        "p_value": 0.0
+      },
+      {
+        "term": "C(education_clean, Treatment(reference='Upper secondary / vocational'))[T.Less than upper secondary]",
+        "label": "Education: Less than upper secondary (vs Upper secondary)",
+        "odds_ratio": 1.114,
+        "ci_low": 0.91,
+        "ci_high": 1.363,
+        "p_value": 0.2972
+      },
+      {
+        "term": "C(education_clean, Treatment(reference='Upper secondary / vocational'))[T.Other]",
+        "label": "Education: Other / .o:other (vs Upper secondary)",
+        "odds_ratio": 1.056,
+        "ci_low": 0.756,
+        "ci_high": 1.476,
+        "p_value": 0.7489
+      },
+      {
+        "term": "C(education_clean, Treatment(reference='Upper secondary / vocational'))[T.Tertiary]",
+        "label": "Education: Tertiary (vs Upper secondary)",
+        "odds_ratio": 1.021,
+        "ci_low": 0.74,
+        "ci_high": 1.408,
+        "p_value": 0.9003
+      },
+      {
+        "term": "C(marital_status_clean, Treatment(reference='Married'))[T.Divorced]",
+        "label": "Marital status: Divorced (vs Married)",
+        "odds_ratio": 0.857,
+        "ci_low": 0.567,
+        "ci_high": 1.295,
+        "p_value": 0.4646
+      },
+      {
+        "term": "C(marital_status_clean, Treatment(reference='Married'))[T.Never married]",
+        "label": "Marital status: Never married (vs Married)",
+        "odds_ratio": 0.523,
+        "ci_low": 0.314,
+        "ci_high": 0.873,
+        "p_value": 0.013
+      },
+      {
+        "term": "C(marital_status_clean, Treatment(reference='Married'))[T.Partnered]",
+        "label": "Marital status: Partnered (vs Married)",
+        "odds_ratio": 1.301,
+        "ci_low": 0.699,
+        "ci_high": 2.421,
+        "p_value": 0.4066
+      },
+      {
+        "term": "C(marital_status_clean, Treatment(reference='Married'))[T.Separated]",
+        "label": "Marital status: Separated (vs Married)",
+        "odds_ratio": 1.449,
+        "ci_low": 0.607,
+        "ci_high": 3.456,
+        "p_value": 0.4031
+      },
+      {
+        "term": "C(marital_status_clean, Treatment(reference='Married'))[T.Widowed]",
+        "label": "Marital status: Widowed (vs Married)",
+        "odds_ratio": 0.775,
+        "ci_low": 0.617,
+        "ci_high": 0.974,
+        "p_value": 0.0289
+      },
+      {
+        "term": "age_baseline",
+        "label": "Age (+1 year)",
+        "odds_ratio": 1.106,
+        "ci_low": 1.095,
+        "ci_high": 1.118,
+        "p_value": 0.0
+      }
+    ]
+  },
+  "unadjusted_linear": {
+    "name": "Unadjusted (Per +1 Condition)",
+    "n_obs": 9156,
+    "n_events": 599,
+    "roc_auc": 0.603,
+    "converged": true,
+    "estimates": [
+      {
+        "term": "n_mltc_int",
+        "label": "Per +1 condition (linear trend)",
+        "odds_ratio": 1.579,
+        "ci_low": 1.432,
+        "ci_high": 1.742,
+        "p_value": 0.0
+      }
+    ]
+  },
+  "adjusted_linear": {
+    "name": "Adjusted (Per +1 Condition)",
+    "n_obs": 9156,
+    "n_events": 599,
+    "roc_auc": 0.783,
+    "converged": true,
+    "estimates": [
+      {
+        "term": "C(sex_clean, Treatment(reference='Woman'))[T.Man]",
+        "label": "Sex: Man (vs Woman)",
+        "odds_ratio": 1.744,
+        "ci_low": 1.447,
+        "ci_high": 2.101,
+        "p_value": 0.0
+      },
+      {
+        "term": "C(education_clean, Treatment(reference='Upper secondary / vocational'))[T.Less than upper secondary]",
+        "label": "Education: Less than upper secondary (vs Upper secondary)",
+        "odds_ratio": 1.111,
+        "ci_low": 0.908,
+        "ci_high": 1.36,
+        "p_value": 0.3069
+      },
+      {
+        "term": "C(education_clean, Treatment(reference='Upper secondary / vocational'))[T.Other]",
+        "label": "Education: Other / .o:other (vs Upper secondary)",
+        "odds_ratio": 1.058,
+        "ci_low": 0.757,
+        "ci_high": 1.478,
+        "p_value": 0.7411
+      },
+      {
+        "term": "C(education_clean, Treatment(reference='Upper secondary / vocational'))[T.Tertiary]",
+        "label": "Education: Tertiary (vs Upper secondary)",
+        "odds_ratio": 1.024,
+        "ci_low": 0.742,
+        "ci_high": 1.411,
+        "p_value": 0.8871
+      },
+      {
+        "term": "C(marital_status_clean, Treatment(reference='Married'))[T.Divorced]",
+        "label": "Marital status: Divorced (vs Married)",
+        "odds_ratio": 0.858,
+        "ci_low": 0.568,
+        "ci_high": 1.297,
+        "p_value": 0.4677
+      },
+      {
+        "term": "C(marital_status_clean, Treatment(reference='Married'))[T.Never married]",
+        "label": "Marital status: Never married (vs Married)",
+        "odds_ratio": 0.526,
+        "ci_low": 0.316,
+        "ci_high": 0.877,
+        "p_value": 0.0138
+      },
+      {
+        "term": "C(marital_status_clean, Treatment(reference='Married'))[T.Partnered]",
+        "label": "Marital status: Partnered (vs Married)",
+        "odds_ratio": 1.322,
+        "ci_low": 0.712,
+        "ci_high": 2.454,
+        "p_value": 0.3768
+      },
+      {
+        "term": "C(marital_status_clean, Treatment(reference='Married'))[T.Separated]",
+        "label": "Marital status: Separated (vs Married)",
+        "odds_ratio": 1.458,
+        "ci_low": 0.61,
+        "ci_high": 3.482,
+        "p_value": 0.396
+      },
+      {
+        "term": "C(marital_status_clean, Treatment(reference='Married'))[T.Widowed]",
+        "label": "Marital status: Widowed (vs Married)",
+        "odds_ratio": 0.777,
+        "ci_low": 0.619,
+        "ci_high": 0.976,
+        "p_value": 0.0304
+      },
+      {
+        "term": "n_mltc_int",
+        "label": "Per +1 condition (linear trend)",
+        "odds_ratio": 1.391,
+        "ci_low": 1.253,
+        "ci_high": 1.543,
+        "p_value": 0.0
+      },
+      {
+        "term": "age_baseline",
+        "label": "Age (+1 year)",
+        "odds_ratio": 1.107,
+        "ci_low": 1.095,
+        "ci_high": 1.118,
+        "p_value": 0.0
+      }
+    ]
+  },
+  "clusters": [
+    {
+      "cluster_name": "Cardiorespiratory",
+      "definition": "High blood pressure + lung disease (2 conditions)",
+      "n": 568,
+      "pct_of_multimorbid": 39.7,
+      "mean_age": 68.3,
+      "deaths": 44,
+      "mortality_rate_pct": 7.75,
+      "top_patterns": [
+        "BP + Lung (n=568)"
+      ]
+    },
+    {
+      "cluster_name": "Cardiometabolic",
+      "definition": "Diabetes with high blood pressure or lung disease (2 conditions)",
+      "n": 426,
+      "pct_of_multimorbid": 29.8,
+      "mean_age": 69.0,
+      "deaths": 37,
+      "mortality_rate_pct": 8.69,
+      "top_patterns": [
+        "BP + Diabetes (n=389)",
+        "Diabetes + Lung (n=37)"
+      ]
+    },
+    {
+      "cluster_name": "Complex / Oncology Multimorbidity",
+      "definition": "3+ co-occurring conditions, or any cancer-involved multimorbidity",
+      "n": 436,
+      "pct_of_multimorbid": 30.5,
+      "mean_age": 69.8,
+      "deaths": 65,
+      "mortality_rate_pct": 14.91,
+      "top_patterns": [
+        "BP + Cancer (n=193)",
+        "BP + Diabetes + Lung (n=65)",
+        "Cancer + Lung (n=59)"
+      ]
+    }
+  ],
+  "synthetic_examples": [
+    {
+      "profile": {
+        "label": "Example A — Lower-burden baseline (0 conditions)",
+        "age": 70.0,
+        "sex": "Woman",
+        "education": "Upper secondary / vocational",
+        "marital_status": "Married",
+        "high_blood_pressure": false,
+        "diabetes": false,
+        "cancer": false,
+        "lung_disease": false
+      },
+      "n_conditions": 0,
+      "mltc_group": "0",
+      "predicted_probability": 0.034,
+      "ci_low": 0.0267,
+      "ci_high": 0.0431,
+      "baseline_zero_condition_probability": 0.034,
+      "absolute_risk_difference_pct": 0.0,
+      "adjusted_odds_ratio_vs_zero": 1.0
+    },
+    {
+      "profile": {
+        "label": "Example B — High-burden multimorbidity (3 conditions)",
+        "age": 70.0,
+        "sex": "Woman",
+        "education": "Upper secondary / vocational",
+        "marital_status": "Married",
+        "high_blood_pressure": true,
+        "diabetes": true,
+        "cancer": false,
+        "lung_disease": true
+      },
+      "n_conditions": 3,
+      "mltc_group": "3+",
+      "predicted_probability": 0.0985,
+      "ci_low": 0.0635,
+      "ci_high": 0.1499,
+      "baseline_zero_condition_probability": 0.034,
+      "absolute_risk_difference_pct": 6.46,
+      "adjusted_odds_ratio_vs_zero": 3.11
+    }
+  ],
+  "plain_english_summary": "In the Wave-2 complete-case synthetic cohort (n = 9,156; 599 recorded deaths), each additional long-term condition was associated with 58% higher unadjusted odds of death (OR 1.58, 95% CI 1.43–1.74), attenuating to 39% higher odds after adjusting for age, sex, education, and marital status (OR 1.39, 95% CI 1.25–1.54). Compared with adults with no conditions, those with 3+ conditions had 3.11 times the adjusted odds of recorded death (95% CI 1.95–4.96).",
+  "methodology_notes": {
+    "model_choice": "Binary logistic regression was chosen over Cox survival modelling because `dead_date` is only populated for deaths with no baseline interview or censoring dates for survivors. MLTC count is modelled as 0, 1, 2, 3+ (collapsing the sparse 4-condition cell) alongside a linear per-condition trend.",
+    "missing_data": "7,561 of 16,731 records lack Wave-2 baseline MLTC flags. Within Wave-2 (n=9,170), only 14 records (0.15%) lack education or marital status, supporting complete-case analysis (n=9,156) while preserving Stata's `.o:other` education code as an explicit category.",
+    "clustering": "Among adults with >=2 conditions (n=1,430), three mutually exclusive clinical profiles (Cardiorespiratory, Cardiometabolic, and Complex / Oncology Multimorbidity) capture 100% of multimorbid participants transparently."
+  }
+}
