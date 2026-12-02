@@ -1,0 +1,20 @@
+language: en-GB
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  review_status: true
+  path_filters:
+    - "!data/*.dta"
+    - "!uv.lock"
+    - "!requirements.txt"
+  path_instructions:
+    - path: "src/**/*.py"
+      instructions: >
+        Check for statistical/data-cleaning pitfalls (silent NaN dropping, Stata extended missing codes,
+        leakage, input validation), type clarity, and clean modularity.
+    - path: "tests/**/*.py"
+      instructions: >
+        Verify tests cover edge cases, missing/invalid inputs, and deterministic outputs.
+chat:
+  auto_reply: true
