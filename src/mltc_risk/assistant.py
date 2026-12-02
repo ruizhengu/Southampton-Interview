@@ -306,8 +306,8 @@ def check_question_scope(question: str) -> tuple[bool, str | None]:
     return True, None
 
 
-_ODDS_CONTEXT_PATTERN = re.compile(
-    r"^\s*(?:higher|greater|increased|lower|reduced)\s+(?:\w+\s+){0,2}odds\b",
+_INCREASE_ODDS_CONTEXT_PATTERN = re.compile(
+    r"^\s*(?:higher|greater|increased)\s+(?:\w+\s+){0,2}odds\b",
     re.IGNORECASE,
 )
 
@@ -324,8 +324,6 @@ def _collect_grounding_numbers(
     if isinstance(obj, int | float):
         val = float(obj)
         acc.add(val)
-        if 0.0 < val < 1.0:
-            acc.add(val * 100.0)
         if key in {"odds_ratio", "adjusted_odds_ratio_vs_zero"} and val > 1.0:
             or_pct_acc.add((val - 1.0) * 100.0)
         return
@@ -406,7 +404,7 @@ def verify_numeric_grounding(
 
         candidates = (
             allowed | or_pct_allowed
-            if suffix == "%" and _ODDS_CONTEXT_PATTERN.match(trailing)
+            if suffix == "%" and _INCREASE_ODDS_CONTEXT_PATTERN.match(trailing)
             else allowed
         )
         matched_val: float | None = None

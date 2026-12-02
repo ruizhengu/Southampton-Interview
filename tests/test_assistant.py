@@ -92,6 +92,8 @@ def test_numeric_verification_passes_grounded_and_flags_hallucination(
         ("The cohort mortality rate is 100%.", ["100%"]),
         ("The mortality risk is 1e6%.", ["1e6%"]),
         ("The adjusted OR is -3.11.", ["-3.11"]),
+        ("Complete-case exclusions were 15.00%.", ["15.00%"]),
+        ("The adjusted OR is 3.11, or 211% lower odds.", ["211%"]),
     ]
     for bad_text, expected_flagged in hallucinated_cases:
         bad_check = verify_numeric_grounding(bad_text, payload)
