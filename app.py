@@ -53,26 +53,8 @@ def get_fitted_bundle() -> FittedModelBundle:
     return fit_mltc_models(get_prepared_cohort())
 
 
-def _init_profile_state() -> None:
-    """Initialize interactive profile widget state from Example B if unset."""
-    default_profile = DEFAULT_SYNTHETIC_EXAMPLES[1]
-    defaults: dict[str, object] = {
-        "profile_age": int(default_profile.age),
-        "profile_sex": default_profile.sex,
-        "profile_education": default_profile.education,
-        "profile_marital": default_profile.marital_status,
-        "profile_bp": default_profile.high_blood_pressure,
-        "profile_diab": default_profile.diabetes,
-        "profile_cancer": default_profile.cancer,
-        "profile_lung": default_profile.lung_disease,
-    }
-    for key, value in defaults.items():
-        if key not in st.session_state:
-            st.session_state[key] = value
-
-
 def _load_example_profile(profile: PatientProfile) -> None:
-    """Callback to populate the interactive risk calculator with a synthetic example."""
+    """Populate the interactive risk calculator state from a synthetic example."""
     st.session_state["profile_age"] = int(profile.age)
     st.session_state["profile_sex"] = profile.sex
     st.session_state["profile_education"] = profile.education
@@ -81,6 +63,12 @@ def _load_example_profile(profile: PatientProfile) -> None:
     st.session_state["profile_diab"] = profile.diabetes
     st.session_state["profile_cancer"] = profile.cancer
     st.session_state["profile_lung"] = profile.lung_disease
+
+
+def _init_profile_state() -> None:
+    """Initialize interactive profile widget state from Example B on first run."""
+    if "profile_age" not in st.session_state:
+        _load_example_profile(DEFAULT_SYNTHETIC_EXAMPLES[1])
 
 
 def _render_risk_explorer(bundle: FittedModelBundle) -> None:
@@ -200,7 +188,7 @@ def _render_risk_explorer(bundle: FittedModelBundle) -> None:
     st.caption(
         f"Profile summary: {pred.n_conditions} condition(s) (group `{pred.mltc_group}`), "
         f"absolute risk difference vs an identical 0-condition peer: "
-        f"**+{pred.absolute_risk_difference_pct:.2f} percentage points**."
+        f"**{pred.absolute_risk_difference_pct:+.2f} percentage points**."
     )
 
 
