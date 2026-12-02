@@ -1,9 +1,11 @@
-"""Unit and verification tests for the grounded AI assistant, guardrail, and OTel trace."""
+"""Unit and verification tests for the bounded 4-tool agent, repair loop, and OTel trace."""
 
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 
+import pandas as pd
 import pytest
 
 from mltc_risk.assistant import (
@@ -25,10 +27,33 @@ from mltc_risk.model import FittedModelBundle, fit_mltc_models
 
 
 @pytest.fixture(scope="module")
-def cohort_and_bundle() -> tuple[CohortSummary, FittedModelBundle]:
+def prepared_cohort_and_bundle() -> tuple[pd.DataFrame, CohortSummary, FittedModelBundle]:
     raw_df, _ = load_raw_dataset(DEFAULT_DATA_PATH)
     prepared = prepare_cohort(raw_df)
-    return summarize_cohort(prepared), fit_mltc_models(prepared)
+    return prepared, summarize_cohort(prepared), fit_mltc_models(prepared)
+
+
+def _tool_call(call_id: str, name: str, args: dict) -> SimpleNamespace:
+    return SimpleNamespace(
+        id=call_id,
+        function=SimpleNamespace(name=name, arguments=json.dumps(args)),
+    )
+
+
+def _completion(
+    resp_id: str,
+    tool_calls: list[SimpleNamespace] | None = None,
+    content: str = "",
+    prompt_tokens: int = 400,
+    completion_tokens: int = 80,
+) -> SimpleNamespace:
+    return SimpleNamespace(
+        id=resp_id,
+        choices=[
+            SimpleNamespace(message=SimpleNamespace(content=content, tool_calls=tool_calls or []))
+        ],
+        usage=SimpleNamespace(prompt_tokens=prompt_tokens, completion_tokens=completion_tokens),
+    )
 
 
 @pytest.mark.parametrize(
@@ -43,34 +68,34 @@ def cohort_and_bundle() -> tuple[CohortSummary, FittedModelBundle]:
     ],
 )
 def test_brief_check_3_unsupported_questions_refused_without_llm_call(
-    cohort_and_bundle: tuple[CohortSummary, FittedModelBundle],
+    prepared_cohort_and_bundle: tuple[pd.DataFrame, CohortSummary, FittedModelBundle],
     unsupported_question: str,
 ) -> None:
     """Brief Check #3: Out-of-scope questions are cleanly refused by the deterministic guardrail."""
-    summary, bundle = cohort_and_bundle
-    # Intentionally unconfigured key: guardrail must refuse before touching any external API.
+    prepared, summary, bundle = prepared_cohort_and_bundle
     cfg = LLMConfig(api_key=None)
     result = answer_analysis_question(
         question=unsupported_question,
         cohort_summary=summary,
         artifact=bundle.artifact,
         config=cfg,
+        prepared_df=prepared,
+        bundle=bundle,
     )
 
     assert result.status == "refused_out_of_scope"
     assert result.refusal_reason is not None
     assert result.trace.mode == "guardrail_refusal"
     assert result.trace.raw_rows_sent == 0
+    assert result.trace.tool_calls_count == 0
     assert "cannot answer" in result.answer.lower()
-    span_names = [s.name for s in result.trace.spans]
-    assert "scope_guardrail" in span_names
-    assert "gen_ai.chat.completions" not in span_names
+    assert not any(s.name.startswith("gen_ai.") for s in result.trace.spans)
 
 
 def test_numeric_verification_passes_grounded_and_flags_hallucination(
-    cohort_and_bundle: tuple[CohortSummary, FittedModelBundle],
+    prepared_cohort_and_bundle: tuple[pd.DataFrame, CohortSummary, FittedModelBundle],
 ) -> None:
-    summary, bundle = cohort_and_bundle
+    _, summary, bundle = prepared_cohort_and_bundle
     payload = build_grounding_payload(
         summary, bundle.artifact, bundle.artifact.synthetic_examples[1]
     )
@@ -102,52 +127,183 @@ def test_numeric_verification_passes_grounded_and_flags_hallucination(
             assert token in bad_check.unverified_numbers
 
 
-def test_live_api_call_produces_verified_answer_and_otel_trace(
-    cohort_and_bundle: tuple[CohortSummary, FittedModelBundle],
+def test_bounded_tool_agent_executes_compute_tool_and_exits_via_answer_tool(
+    prepared_cohort_and_bundle: tuple[pd.DataFrame, CohortSummary, FittedModelBundle],
 ) -> None:
-    summary, bundle = cohort_and_bundle
-    stub_reply = (
-        "After adjusting for age, sex, education, and marital status (n = 9,156), "
-        "each additional condition is associated with 39% higher odds of recorded death "
-        "(OR 1.39, 95% CI 1.25–1.54). Results are from synthetic data only."
-    )
+    prepared, summary, bundle = prepared_cohort_and_bundle
 
-    class StubClient:
+    class TwoRoundToolClient:
         def __init__(self) -> None:
+            self.round = 0
             self.chat = SimpleNamespace(completions=self)
 
         def create(self, **kwargs):
-            assert kwargs["model"] == "glm-4.5"
-            return SimpleNamespace(
-                id="chatcmpl-test-123",
-                choices=[SimpleNamespace(message=SimpleNamespace(content=stub_reply))],
-                usage=SimpleNamespace(prompt_tokens=512, completion_tokens=84),
+            self.round += 1
+            if self.round == 1:
+                return _completion(
+                    "chatcmpl-round-1",
+                    tool_calls=[
+                        _tool_call(
+                            "tc_1",
+                            "query_filtered_cohort",
+                            {
+                                "sex": ["Woman"],
+                                "age_min": 70,
+                                "age_max": 80,
+                                "mltc_groups": ["2", "3+"],
+                            },
+                        )
+                    ],
+                )
+            # Extract real computed numbers from the tool message returned by Python
+            tool_msg = next(m for m in kwargs["messages"] if m.get("role") == "tool")
+            tool_data = json.loads(tool_msg["content"])["result"]
+            answer = (
+                f"Among women aged 70–80 with 2 or 3+ conditions (n = {tool_data['n_matched']}), "
+                f"recorded deaths were {tool_data['deaths']} "
+                f"({tool_data['mortality_rate_pct']:.2f}% crude mortality) and diabetes prevalence "
+                f"was {tool_data['condition_prevalence_pct']['Diabetes']:.2f}%. "
+                "Synthetic data for research demonstration only."
+            )
+            return _completion(
+                "chatcmpl-round-2",
+                tool_calls=[
+                    _tool_call(
+                        "tc_2",
+                        "submit_grounded_answer",
+                        {
+                            "status": "answered",
+                            "answer": answer,
+                            "evidence_sources": ["query_filtered_cohort"],
+                            "limitation_note": "Synthetic cohort demonstration only.",
+                        },
+                    )
+                ],
             )
 
-    cfg = LLMConfig(api_key="test-key", base_url="https://api.z.ai/api/paas/v4/", model="glm-4.5")
+    cfg = LLMConfig(
+        api_key="test-key", base_url="https://api.z.ai/api/paas/v4/", model="glm-5.3-flash"
+    )
     result = answer_analysis_question(
-        question="What is the adjusted per-condition odds ratio?",
+        question="Mortality rate and diabetes prevalence in women aged 70-80 with 2+ conditions?",
         cohort_summary=summary,
         artifact=bundle.artifact,
         config=cfg,
-        active_prediction=bundle.artifact.synthetic_examples[1],
-        client=StubClient(),
+        prepared_df=prepared,
+        bundle=bundle,
+        client=TwoRoundToolClient(),
     )
 
     assert result.status == "answered"
     assert result.verification.passed is True
     assert result.trace.mode == "live_api"
-    assert result.trace.provider_host == "api.z.ai"
-    assert result.trace.gen_ai_response_id == "chatcmpl-test-123"
-    assert result.trace.gen_ai_usage_input_tokens == 512
-    assert result.trace.gen_ai_usage_output_tokens == 84
+    assert result.trace.tool_calls_count == 1
+    assert result.trace.repair_attempts == 0
     assert result.trace.raw_rows_sent == 0
-    assert [s.name for s in result.trace.spans] == [
-        "build_grounding_payload",
-        "scope_guardrail",
-        "gen_ai.chat.completions",
-        "verify_numeric_grounding",
-    ]
+    assert result.evidence_sources == ["query_filtered_cohort"]
+    span_names = [s.name for s in result.trace.spans]
+    assert "tool:query_filtered_cohort" in span_names
+    assert "exit:submit_grounded_answer" in span_names
+
+
+def test_bounded_repair_loop_catches_bad_number_and_recovers(
+    prepared_cohort_and_bundle: tuple[pd.DataFrame, CohortSummary, FittedModelBundle],
+) -> None:
+    prepared, summary, bundle = prepared_cohort_and_bundle
+
+    class RepairOnceClient:
+        def __init__(self) -> None:
+            self.round = 0
+            self.chat = SimpleNamespace(completions=self)
+
+        def create(self, **kwargs):
+            self.round += 1
+            if self.round == 1:
+                return _completion(
+                    "chatcmpl-bad",
+                    tool_calls=[
+                        _tool_call(
+                            "tc_exit_1",
+                            "submit_grounded_answer",
+                            {
+                                "status": "answered",
+                                "answer": "The adjusted OR for 3+ conditions is 9.99.",
+                                "evidence_sources": ["get_model_and_cluster_summary"],
+                                "limitation_note": "Synthetic data only.",
+                            },
+                        )
+                    ],
+                )
+            # Confirm verifier fed back the unverified number as a tool result
+            tool_msg = next(m for m in kwargs["messages"] if m.get("role") == "tool")
+            feedback = json.loads(tool_msg["content"])
+            assert feedback["ok"] is False
+            assert "9.99" in feedback["unverified_numbers"]
+            return _completion(
+                "chatcmpl-fixed",
+                tool_calls=[
+                    _tool_call(
+                        "tc_exit_2",
+                        "submit_grounded_answer",
+                        {
+                            "status": "answered",
+                            "answer": (
+                                "The adjusted OR for 3+ conditions is 3.11 (95% CI 1.95–4.96) "
+                                "in the synthetic cohort."
+                            ),
+                            "evidence_sources": ["get_model_and_cluster_summary"],
+                            "limitation_note": "Synthetic data only.",
+                        },
+                    )
+                ],
+            )
+
+    cfg = LLMConfig(api_key="test-key", model="glm-5.3-flash")
+    result = answer_analysis_question(
+        question="What is the adjusted OR for 3+ conditions?",
+        cohort_summary=summary,
+        artifact=bundle.artifact,
+        config=cfg,
+        prepared_df=prepared,
+        bundle=bundle,
+        client=RepairOnceClient(),
+    )
+
+    assert result.status == "answered"
+    assert result.verification.passed is True
+    assert result.trace.repair_attempts == 1
+    assert "3.11" in result.answer
+
+
+def test_deterministic_fallback_on_provider_error(
+    prepared_cohort_and_bundle: tuple[pd.DataFrame, CohortSummary, FittedModelBundle],
+) -> None:
+    prepared, summary, bundle = prepared_cohort_and_bundle
+
+    class BrokenClient:
+        def __init__(self) -> None:
+            self.chat = SimpleNamespace(completions=self)
+
+        def create(self, **kwargs):
+            raise TimeoutError("Provider timed out")
+
+    cfg = LLMConfig(api_key="test-key", model="glm-5.3-flash")
+    result = answer_analysis_question(
+        question="Summarize the adjusted odds ratio.",
+        cohort_summary=summary,
+        artifact=bundle.artifact,
+        config=cfg,
+        active_prediction=bundle.artifact.synthetic_examples[1],
+        prepared_df=prepared,
+        bundle=bundle,
+        client=BrokenClient(),
+        fallback_on_error=True,
+    )
+
+    assert result.status == "deterministic_fallback"
+    assert result.trace.mode == "deterministic_fallback"
+    assert result.verification.passed is True
+    assert "3.11" in result.answer
 
 
 def test_saved_offline_examples_exist_and_verify() -> None:

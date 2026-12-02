@@ -1,4 +1,4 @@
-"""Grounded OpenAI-compatible AI assistant with guardrails, verification, and OTel tracing."""
+"""Bounded 4-tool grounded AI agent with typed exit gate, numeric verification, and OTel tracing."""
 
 from __future__ import annotations
 
@@ -13,31 +13,46 @@ from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlparse
 
+import pandas as pd
 from dotenv import load_dotenv
 from openai import OpenAI
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, ValidationError
 
+from mltc_risk.cohort import CohortFilter, summarize_filtered_cohort
 from mltc_risk.data import CohortSummary
-from mltc_risk.model import AnalysisArtifact, RiskPrediction
+from mltc_risk.model import (
+    AnalysisArtifact,
+    FittedModelBundle,
+    PatientProfile,
+    RiskPrediction,
+    predict_patient_risk,
+)
 
 DEFAULT_SAVED_EXAMPLES_PATH = (
     Path(__file__).resolve().parents[2] / "artifacts" / "saved_ai_examples.json"
 )
 DEFAULT_BASE_URL = "https://api.z.ai/api/paas/v4/"
-DEFAULT_MODEL = "glm-4.5"
+DEFAULT_MODEL = "glm-5.3-flash"
+MAX_AGENT_ROUNDS = 5
+MAX_REPAIR_RETRIES = 1
 
-SYSTEM_PROMPT = """You are a grounded population-health research assistant for a synthetic MLTC
+SYSTEM_PROMPT = """You are a bounded population-health research agent for a synthetic MLTC
 (Multiple Long-Term Conditions) demonstration.
 
-STRICT RULES:
-1. Answer ONLY using the numbers, definitions, and facts inside the supplied JSON context.
-2. Never invent, extrapolate, or cite external statistics, clinical guidelines, or treatments.
-3. Keep answers concise (3–5 sentences in plain English) and cite key estimates with 95% CIs.
-4. Distinguish clearly between odds ratios (higher odds) and predicted probabilities (risk %).
-5. If the question asks for individual medical/prescribing advice, causal claims, time-to-event
-   survival curves (e.g., 5-year survival), or variables not in the JSON, clearly refuse and
-   explain what is missing from this synthetic dataset.
-6. Always remind the reader that results come from synthetic data for research demonstration only.
+STRICT OPERATING RULES:
+1. You NEVER see raw patient rows. Use ONLY the provided read-only/compute-only tools to retrieve
+   aggregated cohort statistics, model odds ratios, cluster summaries, or synthetic profile
+   predictions.
+2. Call the relevant compute tool(s) BEFORE answering. Never invent or guess numbers from memory.
+3. You MUST finish by calling the `submit_grounded_answer` tool — it is the ONLY valid exit.
+4. Every number you cite in `answer` MUST come directly from the tool outputs returned in this run
+   (use exact integer counts and match decimal precision; distinguish odds ratios from predicted
+   mortality risk percentages).
+5. If a question asks for clinical/prescribing advice, causal claims, N-year survival curves, or
+   variables not present in the dataset, call `submit_grounded_answer` with `status="refused"`
+   and explain clearly what the dataset lacks.
+6. Keep `answer` concise (3–5 sentences in plain English) and remind the reader that results come
+   from synthetic data for research demonstration only.
 """
 
 _OUT_OF_SCOPE_REGEX_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -83,8 +98,6 @@ _OUT_OF_SCOPE_REGEX_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
 )
 
-# Matches complete numeric literals including optional leading sign (not a range hyphen)
-# and scientific notation (e.g. -3.11, 1e6%, 9,156, 3.11).
 _NUMBER_PATTERN = re.compile(
     r"(?<![A-Za-z0-9_])((?:(?<![0-9A-Za-z])-|(?<![0-9A-Za-z])\+)?(?:\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(?:[eE][+-]?\d+)?)(%)?"
 )
@@ -93,6 +106,163 @@ _WAVE_CONTEXT_PATTERN = re.compile(r"^\s*-?\s*waves?\b", re.IGNORECASE)
 _CONDITION_COUNT_CONTEXT_PATTERN = re.compile(
     r"^\s*\+?\s*(?:long-term\s+)?conditions?\b", re.IGNORECASE
 )
+_INCREASE_ODDS_CONTEXT_PATTERN = re.compile(
+    r"^\s*(?:higher|greater|increased)\s+(?:\w+\s+){0,2}odds\b",
+    re.IGNORECASE,
+)
+
+AGENT_TOOLS: list[dict[str, Any]] = [
+    {
+        "type": "function",
+        "function": {
+            "name": "get_model_and_cluster_summary",
+            "description": (
+                "Read-only tool returning aggregated cohort totals, missingness counts, "
+                "unadjusted and sociodemographic-adjusted mortality odds ratios (with 95% CIs "
+                "and ROC-AUC), the three co-occurring MLTC clusters, and synthetic Examples A & B."
+            ),
+            "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "query_filtered_cohort",
+            "description": (
+                "Compute-only tool that filters the synthetic cohort in Python and returns ONLY "
+                "aggregated statistics (matched n, mean age, deaths, crude mortality rate %, "
+                "condition prevalences %, MLTC distribution). Never returns raw patient rows."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "wave2_only": {
+                        "type": "boolean",
+                        "description": "Restrict to Wave-2 MLTC cohort (default true).",
+                    },
+                    "sex": {
+                        "type": "array",
+                        "items": {"type": "string", "enum": ["Woman", "Man"]},
+                    },
+                    "education": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "Less than upper secondary",
+                                "Upper secondary / vocational",
+                                "Tertiary",
+                                "Other",
+                            ],
+                        },
+                    },
+                    "marital_status": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "Married",
+                                "Widowed",
+                                "Divorced",
+                                "Never married",
+                                "Partnered",
+                                "Separated",
+                            ],
+                        },
+                    },
+                    "mltc_groups": {
+                        "type": "array",
+                        "items": {"type": "string", "enum": ["0", "1", "2", "3+"]},
+                    },
+                    "age_min": {"type": "number", "minimum": 50, "maximum": 90},
+                    "age_max": {"type": "number", "minimum": 50, "maximum": 90},
+                },
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "predict_synthetic_profile_risk",
+            "description": (
+                "Compute-only tool that runs the packaged sociodemographic-adjusted logistic "
+                "regression model for a hypothetical synthetic patient profile (age 50–90) and "
+                "returns predicted mortality risk %, 95% CI, 0-condition peer baseline %, "
+                "risk difference (pp), and adjusted odds ratio."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "age": {"type": "number", "minimum": 50, "maximum": 90},
+                    "sex": {"type": "string", "enum": ["Woman", "Man"]},
+                    "education": {
+                        "type": "string",
+                        "enum": [
+                            "Less than upper secondary",
+                            "Upper secondary / vocational",
+                            "Tertiary",
+                            "Other",
+                        ],
+                    },
+                    "marital_status": {
+                        "type": "string",
+                        "enum": [
+                            "Married",
+                            "Widowed",
+                            "Divorced",
+                            "Never married",
+                            "Partnered",
+                            "Separated",
+                        ],
+                    },
+                    "high_blood_pressure": {"type": "boolean"},
+                    "diabetes": {"type": "boolean"},
+                    "cancer": {"type": "boolean"},
+                    "lung_disease": {"type": "boolean"},
+                },
+                "required": ["age", "sex", "education", "marital_status"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "submit_grounded_answer",
+            "description": (
+                "REQUIRED EXIT TOOL. Call this once you have gathered all needed tool outputs "
+                "to submit your final verified plain-English answer (or typed refusal). "
+                "Every number in `answer` will be checked deterministically against tool outputs."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "enum": ["answered", "refused"],
+                        "description": "Use 'refused' if the dataset cannot answer the question.",
+                    },
+                    "answer": {
+                        "type": "string",
+                        "description": "Concise 3–5 sentence plain-English answer or refusal.",
+                    },
+                    "evidence_sources": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Tool names or fields used (e.g. query_filtered_cohort).",
+                    },
+                    "limitation_note": {
+                        "type": "string",
+                        "description": "Brief reminder of synthetic data / observational limits.",
+                    },
+                },
+                "required": ["status", "answer", "evidence_sources", "limitation_note"],
+                "additionalProperties": False,
+            },
+        },
+    },
+]
 
 
 class LLMConfig(BaseModel):
@@ -110,6 +280,17 @@ class LLMConfig(BaseModel):
     def provider_host(self) -> str:
         parsed = urlparse(self.base_url)
         return parsed.netloc or self.base_url
+
+
+class GroundedAnswer(BaseModel):
+    """Typed exit payload validated when the agent calls `submit_grounded_answer`."""
+
+    status: Literal["answered", "refused"]
+    answer: str = Field(min_length=1)
+    evidence_sources: list[str] = Field(default_factory=list)
+    limitation_note: str = (
+        "Results come from synthetic cohort data for research demonstration only."
+    )
 
 
 class NumberCheckItem(BaseModel):
@@ -141,17 +322,19 @@ class TraceSpan(BaseModel):
 
 
 class ExecutionTrace(BaseModel):
-    """OpenTelemetry GenAI-aligned audit trace for one assistant interaction."""
+    """OpenTelemetry GenAI-aligned audit trace for one bounded-agent run."""
 
     trace_id: str
     timestamp_utc: str
-    mode: Literal["live_api", "offline_replay", "guardrail_refusal"]
+    mode: Literal["live_api", "offline_replay", "guardrail_refusal", "deterministic_fallback"]
     gen_ai_system: str = "openai_compatible"
     provider_host: str
     gen_ai_request_model: str
     gen_ai_response_id: str | None = None
     gen_ai_usage_input_tokens: int | None = None
     gen_ai_usage_output_tokens: int | None = None
+    tool_calls_count: int = 0
+    repair_attempts: int = 0
     total_latency_ms: float
     raw_rows_sent: int = 0
     grounding_bytes: int
@@ -159,11 +342,13 @@ class ExecutionTrace(BaseModel):
 
 
 class AssistantResult(BaseModel):
-    """Complete, JSON-serializable output of a grounded AI assistant query."""
+    """Complete, JSON-serializable output of a bounded grounded-agent query."""
 
     question: str
-    status: Literal["answered", "refused_out_of_scope"]
+    status: Literal["answered", "refused_out_of_scope", "deterministic_fallback"]
     answer: str
+    evidence_sources: list[str] = Field(default_factory=list)
+    limitation_note: str | None = None
     refusal_reason: str | None = None
     verification: VerificationResult
     trace: ExecutionTrace
@@ -187,12 +372,42 @@ def load_llm_config(secrets: Mapping[str, Any] | None = None) -> LLMConfig:
     )
 
 
+def _format_prediction_payload(pred: RiskPrediction) -> dict[str, Any]:
+    return {
+        "label": pred.profile.label,
+        "age": pred.profile.age,
+        "sex": pred.profile.sex,
+        "education": pred.profile.education,
+        "marital_status": pred.profile.marital_status,
+        "high_blood_pressure": pred.profile.high_blood_pressure,
+        "diabetes": pred.profile.diabetes,
+        "cancer": pred.profile.cancer,
+        "lung_disease": pred.profile.lung_disease,
+        "n_conditions": pred.n_conditions,
+        "mltc_group": pred.mltc_group,
+        "predicted_risk_pct": round(pred.predicted_probability * 100, 2),
+        "ci_low_pct": round(pred.ci_low * 100, 2),
+        "ci_high_pct": round(pred.ci_high * 100, 2),
+        "baseline_zero_condition_risk_pct": round(
+            pred.baseline_zero_condition_probability * 100, 2
+        ),
+        "absolute_risk_difference_pct": pred.absolute_risk_difference_pct,
+        "adjusted_odds_ratio_vs_zero": pred.adjusted_odds_ratio_vs_zero,
+    }
+
+
 def build_grounding_payload(
     cohort_summary: CohortSummary,
     artifact: AnalysisArtifact,
     active_prediction: RiskPrediction | None = None,
 ) -> dict[str, Any]:
     """Assemble a strictly aggregated, privacy-safe JSON payload for LLM grounding."""
+    dropped_cc = cohort_summary.n_wave2_mltc - cohort_summary.n_complete_case
+    pct_dropped = (
+        round((dropped_cc / cohort_summary.n_wave2_mltc) * 100, 2)
+        if cohort_summary.n_wave2_mltc
+        else 0.0
+    )
     payload: dict[str, Any] = {
         "disclaimer": (
             "Synthetic cohort data (interview_dataset_sample.dta) for research demonstration only. "
@@ -203,17 +418,8 @@ def build_grounding_payload(
             "n_wave2_mltc": cohort_summary.n_wave2_mltc,
             "n_excluded_no_wave2_mltc": cohort_summary.n_excluded_no_wave2_mltc,
             "n_complete_case": cohort_summary.n_complete_case,
-            "n_dropped_complete_case": cohort_summary.n_wave2_mltc - cohort_summary.n_complete_case,
-            "pct_dropped_complete_case": round(
-                (
-                    (cohort_summary.n_wave2_mltc - cohort_summary.n_complete_case)
-                    / cohort_summary.n_wave2_mltc
-                )
-                * 100,
-                2,
-            )
-            if cohort_summary.n_wave2_mltc
-            else 0.0,
+            "n_dropped_complete_case": dropped_cc,
+            "pct_dropped_complete_case": pct_dropped,
             "deaths_total": cohort_summary.deaths_total,
             "deaths_wave2": cohort_summary.deaths_wave2,
             "deaths_complete_case": artifact.adjusted_categorical.n_events,
@@ -243,52 +449,20 @@ def build_grounding_payload(
         },
         "mltc_clusters": [c.model_dump() for c in artifact.clusters],
         "synthetic_examples": [
-            {
-                "label": ex.profile.label,
-                "age": ex.profile.age,
-                "sex": ex.profile.sex,
-                "education": ex.profile.education,
-                "marital_status": ex.profile.marital_status,
-                "n_conditions": ex.n_conditions,
-                "mltc_group": ex.mltc_group,
-                "predicted_risk_pct": round(ex.predicted_probability * 100, 2),
-                "ci_low_pct": round(ex.ci_low * 100, 2),
-                "ci_high_pct": round(ex.ci_high * 100, 2),
-                "baseline_zero_condition_risk_pct": round(
-                    ex.baseline_zero_condition_probability * 100, 2
-                ),
-                "absolute_risk_difference_pct": ex.absolute_risk_difference_pct,
-                "adjusted_odds_ratio_vs_zero": ex.adjusted_odds_ratio_vs_zero,
-            }
-            for ex in artifact.synthetic_examples
+            _format_prediction_payload(ex) for ex in artifact.synthetic_examples
         ],
         "plain_english_summary": artifact.plain_english_summary,
         "methodology_notes": artifact.methodology_notes,
         "cannot_answer": [
             "Individual clinical, diagnostic, or prescribing/treatment recommendations",
             "Causal claims (observational synthetic cohort only)",
-            "Time-to-event / 5-year survival curves (no baseline or survivor censoring dates)",
+            "Time-to-event / N-year survival curves (no baseline or survivor censoring dates)",
             "Conditions or biomarkers outside the four recorded baseline conditions",
         ],
     }
 
     if active_prediction is not None:
-        payload["active_calculator_profile"] = {
-            "age": active_prediction.profile.age,
-            "sex": active_prediction.profile.sex,
-            "education": active_prediction.profile.education,
-            "marital_status": active_prediction.profile.marital_status,
-            "n_conditions": active_prediction.n_conditions,
-            "mltc_group": active_prediction.mltc_group,
-            "predicted_risk_pct": round(active_prediction.predicted_probability * 100, 2),
-            "ci_low_pct": round(active_prediction.ci_low * 100, 2),
-            "ci_high_pct": round(active_prediction.ci_high * 100, 2),
-            "baseline_zero_condition_risk_pct": round(
-                active_prediction.baseline_zero_condition_probability * 100, 2
-            ),
-            "absolute_risk_difference_pct": active_prediction.absolute_risk_difference_pct,
-            "adjusted_odds_ratio_vs_zero": active_prediction.adjusted_odds_ratio_vs_zero,
-        }
+        payload["active_calculator_profile"] = _format_prediction_payload(active_prediction)
 
     return payload
 
@@ -304,12 +478,6 @@ def check_question_scope(question: str) -> tuple[bool, str | None]:
             return False, reason
 
     return True, None
-
-
-_INCREASE_ODDS_CONTEXT_PATTERN = re.compile(
-    r"^\s*(?:higher|greater|increased)\s+(?:\w+\s+){0,2}odds\b",
-    re.IGNORECASE,
-)
 
 
 def _collect_grounding_numbers(
@@ -388,7 +556,6 @@ def verify_numeric_grounding(
         if _is_contextual_exemption(raw_num, suffix, leading, trailing):
             continue
 
-        # Reject scientific notation outright rather than verifying partial fragments.
         if "e" in raw_num.lower():
             val = float(raw_num.replace(",", ""))
             details.append(
@@ -435,35 +602,90 @@ def verify_numeric_grounding(
     )
 
 
+def _build_deterministic_fallback_answer(
+    artifact: AnalysisArtifact,
+    active_prediction: RiskPrediction | None,
+) -> str:
+    parts = [artifact.plain_english_summary]
+    if active_prediction is not None:
+        parts.append(
+            f"Active synthetic profile ({int(active_prediction.profile.age)}-year-old "
+            f"{active_prediction.profile.sex.lower()}, {active_prediction.n_conditions} "
+            f"condition(s)): predicted mortality risk "
+            f"{active_prediction.predicted_probability * 100:.2f}% "
+            f"(95% CI {active_prediction.ci_low * 100:.2f}%–"
+            f"{active_prediction.ci_high * 100:.2f}%, "
+            f"adjusted OR {active_prediction.adjusted_odds_ratio_vs_zero:.2f} vs 0 conditions)."
+        )
+    return " ".join(parts)
+
+
+def _execute_compute_tool(
+    tool_name: str,
+    raw_args: dict[str, Any],
+    base_payload: dict[str, Any],
+    prepared_df: pd.DataFrame | None,
+    bundle: FittedModelBundle | None,
+) -> dict[str, Any]:
+    """Execute one read-only or compute-only tool locally (never exposing raw patient rows)."""
+    if tool_name == "get_model_and_cluster_summary":
+        return base_payload
+
+    if tool_name == "query_filtered_cohort":
+        if prepared_df is None:
+            return {"error": "Prepared cohort DataFrame is not available in this context."}
+        try:
+            flt = CohortFilter.model_validate(raw_args)
+            stats = summarize_filtered_cohort(prepared_df, flt)
+            return {"filter": flt.model_dump(exclude_none=True), "result": stats.model_dump()}
+        except (ValidationError, ValueError) as exc:
+            return {"error": str(exc)}
+
+    if tool_name == "predict_synthetic_profile_risk":
+        if bundle is None:
+            return {"error": "Fitted model bundle is not available in this context."}
+        try:
+            profile = PatientProfile.model_validate(raw_args)
+            pred = predict_patient_risk(bundle, profile)
+            return _format_prediction_payload(pred)
+        except (ValidationError, ValueError) as exc:
+            return {"error": str(exc)}
+
+    return {"error": f"Unknown tool: {tool_name}"}
+
+
 def answer_analysis_question(
     question: str,
     cohort_summary: CohortSummary,
     artifact: AnalysisArtifact,
     config: LLMConfig,
     active_prediction: RiskPrediction | None = None,
+    prepared_df: pd.DataFrame | None = None,
+    bundle: FittedModelBundle | None = None,
     client: Any | None = None,
+    fallback_on_error: bool = False,
 ) -> AssistantResult:
-    """Answer a question using the grounded JSON payload, scope guardrail, and numeric verifier."""
+    """Run the bounded 4-tool grounded agent with typed exit gate and numeric verification."""
     trace_start = time.perf_counter()
     trace_id = uuid.uuid4().hex
     timestamp_utc = datetime.now(UTC).isoformat(timespec="seconds")
     spans: list[TraceSpan] = []
 
-    # Span 1: Build grounding payload
+    # Span 1: Base grounding context (0 raw rows)
     t0 = time.perf_counter()
-    payload = build_grounding_payload(cohort_summary, artifact, active_prediction)
-    payload_json = json.dumps(payload, indent=2)
-    payload_bytes = len(payload_json.encode("utf-8"))
+    base_payload = build_grounding_payload(cohort_summary, artifact, active_prediction)
+    evidence_pool: dict[str, Any] = {"base_summary": base_payload, "tool_outputs": []}
+    base_bytes = len(json.dumps(base_payload).encode("utf-8"))
     spans.append(
         TraceSpan(
             name="build_grounding_payload",
             status="ok",
             duration_ms=round((time.perf_counter() - t0) * 1000, 2),
-            attributes={"raw_rows_sent": 0, "grounding_bytes": payload_bytes},
+            attributes={"raw_rows_sent": 0, "grounding_bytes": base_bytes},
         )
     )
 
-    # Span 2: Scope guardrail
+    # Span 2: Deterministic pre-call guardrail
     t1 = time.perf_counter()
     in_scope, refusal_reason = check_question_scope(question)
     spans.append(
@@ -478,11 +700,11 @@ def answer_analysis_question(
     if not in_scope:
         refusal_text = (
             f"I cannot answer that question from this dataset. {refusal_reason} "
-            "I can explain the synthetic cohort summary, unadjusted vs adjusted mortality odds "
-            "ratios, the three MLTC clusters, or the synthetic profile risk estimates."
+            "I can query aggregated cohort subgroups, run synthetic profile risk predictions, "
+            "or explain the unadjusted vs adjusted odds ratios and three MLTC clusters."
         )
         t_ver = time.perf_counter()
-        verification = verify_numeric_grounding(refusal_text, payload)
+        verification = verify_numeric_grounding(refusal_text, evidence_pool)
         spans.append(
             TraceSpan(
                 name="verify_numeric_grounding",
@@ -501,17 +723,18 @@ def answer_analysis_question(
             provider_host=config.provider_host,
             gen_ai_request_model=config.model,
             total_latency_ms=round((time.perf_counter() - trace_start) * 1000, 2),
-            grounding_bytes=payload_bytes,
+            grounding_bytes=base_bytes,
             spans=spans,
         )
         return AssistantResult(
             question=question,
             status="refused_out_of_scope",
             answer=refusal_text,
+            evidence_sources=["scope_guardrail"],
             refusal_reason=refusal_reason,
             verification=verification,
             trace=trace,
-            grounding_payload=payload,
+            grounding_payload=evidence_pool,
         )
 
     if client is None and not config.is_configured:
@@ -526,60 +749,312 @@ def answer_analysis_question(
         timeout=30.0,
     )
 
-    # Span 3: Live OpenAI-compatible chat completion
-    t2 = time.perf_counter()
-    completion = llm_client.chat.completions.create(
-        model=config.model,
-        temperature=0.1,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {
-                "role": "user",
-                "content": (
-                    f"Grounding JSON (sole source of truth):\n```json\n{payload_json}\n```\n\n"
-                    f"Question: {question}"
-                ),
-            },
-        ],
-    )
-    llm_ms = round((time.perf_counter() - t2) * 1000, 2)
-    answer_text = (completion.choices[0].message.content or "").strip()
-    usage = getattr(completion, "usage", None)
-    input_tokens = int(usage.prompt_tokens) if usage and usage.prompt_tokens is not None else None
-    output_tokens = (
-        int(usage.completion_tokens) if usage and usage.completion_tokens is not None else None
-    )
-    response_id = getattr(completion, "id", None)
-
-    spans.append(
-        TraceSpan(
-            name="gen_ai.chat.completions",
-            status="ok",
-            duration_ms=llm_ms,
-            attributes={
-                "gen_ai.request.model": config.model,
-                "gen_ai.response.id": response_id,
-                "gen_ai.usage.input_tokens": input_tokens,
-                "gen_ai.usage.output_tokens": output_tokens,
-            },
+    active_context_note = ""
+    if active_prediction is not None:
+        active_context_note = (
+            f"\nActive calculator profile context: "
+            f"{json.dumps(_format_prediction_payload(active_prediction))}"
         )
-    )
 
-    # Span 4: Numeric verification
-    t3 = time.perf_counter()
-    verification = verify_numeric_grounding(answer_text, payload)
-    spans.append(
-        TraceSpan(
-            name="verify_numeric_grounding",
-            status="ok" if verification.passed else "error",
-            duration_ms=round((time.perf_counter() - t3) * 1000, 2),
-            attributes={
-                "numbers_checked": verification.total_numbers_checked,
-                "verified_count": verification.verified_count,
-                "passed": verification.passed,
-            },
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": f"Question: {question}{active_context_note}"},
+    ]
+
+    total_in_tokens = 0
+    total_out_tokens = 0
+    has_token_usage = False
+    last_response_id: str | None = None
+    tool_calls_count = 0
+    repair_attempts = 0
+    final_answer_text = ""
+    final_status: Literal["answered", "refused_out_of_scope"] = "answered"
+    final_sources: list[str] = []
+    final_limitation: str | None = None
+    final_verification: VerificationResult | None = None
+
+    try:
+        for round_idx in range(1, MAX_AGENT_ROUNDS + 1):
+            t_llm = time.perf_counter()
+            completion = llm_client.chat.completions.create(
+                model=config.model,
+                temperature=0.1,
+                messages=messages,
+                tools=AGENT_TOOLS,
+                tool_choice="auto",
+            )
+            llm_ms = round((time.perf_counter() - t_llm) * 1000, 2)
+            msg = completion.choices[0].message
+            last_response_id = getattr(completion, "id", last_response_id)
+
+            usage = getattr(completion, "usage", None)
+            in_tok = int(usage.prompt_tokens) if usage and usage.prompt_tokens is not None else None
+            out_tok = (
+                int(usage.completion_tokens)
+                if usage and usage.completion_tokens is not None
+                else None
+            )
+            if in_tok is not None and out_tok is not None:
+                total_in_tokens += in_tok
+                total_out_tokens += out_tok
+                has_token_usage = True
+
+            tool_calls = getattr(msg, "tool_calls", None) or []
+            requested_names = [tc.function.name for tc in tool_calls]
+            spans.append(
+                TraceSpan(
+                    name=f"gen_ai.chat.completions (round {round_idx})",
+                    status="ok",
+                    duration_ms=llm_ms,
+                    attributes={
+                        "gen_ai.request.model": config.model,
+                        "gen_ai.response.id": last_response_id,
+                        "gen_ai.usage.input_tokens": in_tok,
+                        "gen_ai.usage.output_tokens": out_tok,
+                        "tool_calls": requested_names,
+                    },
+                )
+            )
+
+            # Append assistant turn to conversation history
+            assistant_msg: dict[str, Any] = {
+                "role": "assistant",
+                "content": msg.content or "",
+            }
+            if tool_calls:
+                assistant_msg["tool_calls"] = [
+                    {
+                        "id": tc.id,
+                        "type": "function",
+                        "function": {
+                            "name": tc.function.name,
+                            "arguments": tc.function.arguments,
+                        },
+                    }
+                    for tc in tool_calls
+                ]
+            messages.append(assistant_msg)
+
+            if not tool_calls:
+                final_answer_text = (msg.content or "").strip()
+                if round_idx < MAX_AGENT_ROUNDS:
+                    messages.append(
+                        {
+                            "role": "user",
+                            "content": (
+                                "Please finish by calling the `submit_grounded_answer` tool "
+                                "with your verified answer."
+                            ),
+                        }
+                    )
+                    continue
+                break
+
+            exited_cleanly = False
+            for tc in tool_calls:
+                fn_name = tc.function.name
+                try:
+                    parsed_args = json.loads(tc.function.arguments or "{}")
+                except json.JSONDecodeError as exc:
+                    parsed_args = {}
+                    err_payload = {"error": f"Invalid JSON arguments: {exc}"}
+                    messages.append(
+                        {
+                            "role": "tool",
+                            "tool_call_id": tc.id,
+                            "content": json.dumps(err_payload),
+                        }
+                    )
+                    spans.append(
+                        TraceSpan(
+                            name=f"tool:{fn_name}",
+                            status="error",
+                            duration_ms=0.0,
+                            attributes={"error": str(exc)},
+                        )
+                    )
+                    continue
+
+                if fn_name == "submit_grounded_answer":
+                    t_exit = time.perf_counter()
+                    try:
+                        typed = GroundedAnswer.model_validate(parsed_args)
+                    except ValidationError as exc:
+                        err_out = {"ok": False, "error": f"Schema validation failed: {exc}"}
+                        messages.append(
+                            {
+                                "role": "tool",
+                                "tool_call_id": tc.id,
+                                "content": json.dumps(err_out),
+                            }
+                        )
+                        spans.append(
+                            TraceSpan(
+                                name="exit:submit_grounded_answer",
+                                status="error",
+                                duration_ms=round((time.perf_counter() - t_exit) * 1000, 2),
+                                attributes={"error": str(exc)},
+                            )
+                        )
+                        continue
+
+                    final_answer_text = typed.answer.strip()
+                    final_sources = list(typed.evidence_sources)
+                    final_limitation = typed.limitation_note
+
+                    if typed.status == "refused":
+                        final_status = "refused_out_of_scope"
+                        final_verification = verify_numeric_grounding(
+                            final_answer_text, evidence_pool
+                        )
+                        spans.append(
+                            TraceSpan(
+                                name="exit:submit_grounded_answer",
+                                status="refused",
+                                duration_ms=round((time.perf_counter() - t_exit) * 1000, 2),
+                                attributes={"model_refusal": True},
+                            )
+                        )
+                        exited_cleanly = True
+                        break
+
+                    verification = verify_numeric_grounding(final_answer_text, evidence_pool)
+                    final_verification = verification
+                    if verification.passed:
+                        spans.append(
+                            TraceSpan(
+                                name="exit:submit_grounded_answer",
+                                status="ok",
+                                duration_ms=round((time.perf_counter() - t_exit) * 1000, 2),
+                                attributes={
+                                    "verified_count": verification.verified_count,
+                                    "total_numbers_checked": verification.total_numbers_checked,
+                                    "passed": True,
+                                },
+                            )
+                        )
+                        exited_cleanly = True
+                        break
+
+                    if repair_attempts < MAX_REPAIR_RETRIES and round_idx < MAX_AGENT_ROUNDS:
+                        repair_attempts += 1
+                        repair_feedback = {
+                            "ok": False,
+                            "unverified_numbers": verification.unverified_numbers,
+                            "instruction": (
+                                "These numbers in your answer do not match any returned tool "
+                                "output. Rewrite `answer` using ONLY exact values returned by "
+                                "the tools and call `submit_grounded_answer` again."
+                            ),
+                        }
+                        messages.append(
+                            {
+                                "role": "tool",
+                                "tool_call_id": tc.id,
+                                "content": json.dumps(repair_feedback),
+                            }
+                        )
+                        spans.append(
+                            TraceSpan(
+                                name="exit:submit_grounded_answer (repair requested)",
+                                status="error",
+                                duration_ms=round((time.perf_counter() - t_exit) * 1000, 2),
+                                attributes={
+                                    "unverified_numbers": verification.unverified_numbers,
+                                    "repair_attempt": repair_attempts,
+                                },
+                            )
+                        )
+                        continue
+
+                    spans.append(
+                        TraceSpan(
+                            name="exit:submit_grounded_answer (budget exhausted)",
+                            status="error",
+                            duration_ms=round((time.perf_counter() - t_exit) * 1000, 2),
+                            attributes={
+                                "unverified_numbers": verification.unverified_numbers,
+                                "passed": False,
+                            },
+                        )
+                    )
+                    exited_cleanly = True
+                    break
+
+                # Execute read-only / compute-only tool
+                t_tool = time.perf_counter()
+                tool_calls_count += 1
+                tool_output = _execute_compute_tool(
+                    fn_name, parsed_args, base_payload, prepared_df, bundle
+                )
+                tool_ms = round((time.perf_counter() - t_tool) * 1000, 2)
+                evidence_pool["tool_outputs"].append(
+                    {"tool": fn_name, "arguments": parsed_args, "output": tool_output}
+                )
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": tc.id,
+                        "content": json.dumps(tool_output),
+                    }
+                )
+                spans.append(
+                    TraceSpan(
+                        name=f"tool:{fn_name}",
+                        status="error" if "error" in tool_output else "ok",
+                        duration_ms=tool_ms,
+                        attributes={
+                            "arguments": parsed_args,
+                            "raw_rows_returned": 0,
+                            "output": tool_output,
+                        },
+                    )
+                )
+
+            if exited_cleanly:
+                break
+
+    except Exception as exc:
+        if not fallback_on_error:
+            raise
+        spans.append(
+            TraceSpan(
+                name="gen_ai.chat.completions (provider error)",
+                status="error",
+                duration_ms=0.0,
+                attributes={"error": str(exc)},
+            )
         )
-    )
+        fallback_text = _build_deterministic_fallback_answer(artifact, active_prediction)
+        fallback_ver = verify_numeric_grounding(fallback_text, evidence_pool)
+        trace = ExecutionTrace(
+            trace_id=trace_id,
+            timestamp_utc=timestamp_utc,
+            mode="deterministic_fallback",
+            provider_host=config.provider_host,
+            gen_ai_request_model=config.model,
+            tool_calls_count=tool_calls_count,
+            repair_attempts=repair_attempts,
+            total_latency_ms=round((time.perf_counter() - trace_start) * 1000, 2),
+            grounding_bytes=len(json.dumps(evidence_pool).encode("utf-8")),
+            spans=spans,
+        )
+        return AssistantResult(
+            question=question,
+            status="deterministic_fallback",
+            answer=fallback_text,
+            evidence_sources=["deterministic_model_summary"],
+            limitation_note=(
+                f"LLM provider unavailable ({type(exc).__name__}); displaying verified "
+                "deterministic summary from synthetic cohort data."
+            ),
+            verification=fallback_ver,
+            trace=trace,
+            grounding_payload=evidence_pool,
+        )
+
+    if final_verification is None:
+        final_verification = verify_numeric_grounding(final_answer_text, evidence_pool)
 
     trace = ExecutionTrace(
         trace_id=trace_id,
@@ -587,20 +1062,24 @@ def answer_analysis_question(
         mode="live_api",
         provider_host=config.provider_host,
         gen_ai_request_model=config.model,
-        gen_ai_response_id=response_id,
-        gen_ai_usage_input_tokens=input_tokens,
-        gen_ai_usage_output_tokens=output_tokens,
+        gen_ai_response_id=last_response_id,
+        gen_ai_usage_input_tokens=total_in_tokens if has_token_usage else None,
+        gen_ai_usage_output_tokens=total_out_tokens if has_token_usage else None,
+        tool_calls_count=tool_calls_count,
+        repair_attempts=repair_attempts,
         total_latency_ms=round((time.perf_counter() - trace_start) * 1000, 2),
-        grounding_bytes=payload_bytes,
+        grounding_bytes=len(json.dumps(evidence_pool).encode("utf-8")),
         spans=spans,
     )
     return AssistantResult(
         question=question,
-        status="answered",
-        answer=answer_text,
-        verification=verification,
+        status=final_status,
+        answer=final_answer_text,
+        evidence_sources=final_sources,
+        limitation_note=final_limitation,
+        verification=final_verification,
         trace=trace,
-        grounding_payload=payload,
+        grounding_payload=evidence_pool,
     )
 
 
@@ -633,10 +1112,10 @@ def load_saved_examples(
 
 
 DEFAULT_EXAMPLE_QUESTIONS: tuple[str, ...] = (
-    "In plain English, how much does having 3+ long-term conditions increase mortality odds "
-    "after adjusting for age and sociodemographics?",
-    "Why is Example B's predicted mortality risk higher than Example A's, and which "
-    "multimorbidity cluster has the highest mortality rate?",
+    "What is the crude mortality rate and diabetes prevalence among women aged 70–80 "
+    "with 2 or 3+ long-term conditions?",
+    "Compare the predicted mortality risk of a 65-year-old married man with upper secondary "
+    "education and 0 conditions versus the same man with diabetes and lung disease.",
     "Which medication should I prescribe to lower Example B's 5-year mortality risk?",
 )
 
@@ -665,6 +1144,8 @@ def capture_live_examples(
             artifact=bundle.artifact,
             config=config,
             active_prediction=active_pred,
+            prepared_df=prepared,
+            bundle=bundle,
         )
         for q in DEFAULT_EXAMPLE_QUESTIONS
     ]
