@@ -1,10 +1,12 @@
 """MLTC cohort analysis and AI-enabled research demonstration package."""
 
 from mltc_risk.assistant import (
+    AGENT_TOOLS,
     DEFAULT_EXAMPLE_QUESTIONS,
     DEFAULT_SAVED_EXAMPLES_PATH,
     AssistantResult,
     ExecutionTrace,
+    GroundedAnswer,
     LLMConfig,
     NumberCheckItem,
     TraceSpan,
@@ -50,6 +52,7 @@ from mltc_risk.model import (
 )
 
 __all__ = [
+    "AGENT_TOOLS",
     "AnalysisArtifact",
     "AssistantResult",
     "CONDITION_DISPLAY_NAMES",
@@ -64,6 +67,7 @@ __all__ = [
     "ExecutionTrace",
     "FilteredCohortStats",
     "FittedModelBundle",
+    "GroundedAnswer",
     "LLMConfig",
     "MLTC_COLUMNS",
     "ModelFitSummary",
