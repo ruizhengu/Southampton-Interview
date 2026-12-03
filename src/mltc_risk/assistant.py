@@ -105,16 +105,32 @@ _NUMBER_PATTERN = re.compile(
 _CI_CONTEXT_PATTERN = re.compile(r"^\s*(?:CI\b|confidence interval\b)", re.IGNORECASE)
 _WAVE_CONTEXT_PATTERN = re.compile(r"^\s*-?\s*waves?\b", re.IGNORECASE)
 _CONDITION_COUNT_CONTEXT_PATTERN = re.compile(
-    r"^\s*\+?\s*(?:long-term\s+)?conditions?\b", re.IGNORECASE
+    r"^\s*\+?\s*(?:(?:or|to|and|vs\.?|–|-)\s*\d+\+?\s+)?(?:long-term\s+)?conditions?\b",
+    re.IGNORECASE,
 )
 _INCREASE_ODDS_CONTEXT_PATTERN = re.compile(
     r"^\s*(?:higher|greater|increased)\s+(?:\w+\s+){0,2}odds\b",
     re.IGNORECASE,
 )
 _UNSUPPORTED_HORIZON_OUTPUT_PATTERN = re.compile(
-    r"\b(?:\d+|one|two|three|five|ten)\s*-?\s*year\s+(?:mortality|survival)\b",
+    r"\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|"
+    r"eleven|twelve|fifteen|twenty|thirty)\s*-?\s*year\s+(?:mortality|survival)\b",
     re.IGNORECASE,
 )
+_HORIZON_NEGATION_PATTERN = re.compile(
+    r"\b(?:not|no|cannot|can't|without|never|does\s+not|do\s+not|unable\s+to|lacks?)\b",
+    re.IGNORECASE,
+)
+
+
+def _find_asserted_unsupported_horizon(text: str) -> str | None:
+    """Return an asserted N-year mortality/survival phrase, ignoring negated disclaimers."""
+    for match in _UNSUPPORTED_HORIZON_OUTPUT_PATTERN.finditer(text):
+        prefix = text[max(0, match.start() - 45) : match.start()]
+        if not _HORIZON_NEGATION_PATTERN.search(prefix):
+            return match.group(0)
+    return None
+
 
 AGENT_TOOLS: list[dict[str, Any]] = [
     {
@@ -935,17 +951,51 @@ def answer_analysis_question(
                         exited_cleanly = True
                         break
 
-                    verification = verify_numeric_grounding(final_answer_text, evidence_pool)
-                    horizon_match = _UNSUPPORTED_HORIZON_OUTPUT_PATTERN.search(final_answer_text)
-                    if horizon_match is not None:
-                        flagged_phrase = horizon_match.group(0)
+                    if not evidence_pool["tool_outputs"]:
+                        if round_idx < MAX_AGENT_ROUNDS:
+                            no_tool_feedback = {
+                                "ok": False,
+                                "error": (
+                                    "You must call at least one compute tool "
+                                    "(get_model_and_cluster_summary, query_filtered_cohort, or "
+                                    "predict_synthetic_profile_risk) before submitting an answer."
+                                ),
+                            }
+                            messages.append(
+                                {
+                                    "role": "tool",
+                                    "tool_call_id": tc.id,
+                                    "content": json.dumps(no_tool_feedback),
+                                }
+                            )
+                            spans.append(
+                                TraceSpan(
+                                    name="exit:submit_grounded_answer (no tool evidence)",
+                                    status="error",
+                                    duration_ms=round((time.perf_counter() - t_exit) * 1000, 2),
+                                    attributes={"error": "No compute tool called before exit"},
+                                )
+                            )
+                            continue
+                        break
+
+                    live_evidence: dict[str, Any] = {
+                        "tool_outputs": evidence_pool["tool_outputs"],
+                    }
+                    if active_prediction is not None:
+                        live_evidence["active_calculator_profile"] = _format_prediction_payload(
+                            active_prediction
+                        )
+                    verification = verify_numeric_grounding(final_answer_text, live_evidence)
+                    asserted_horizon = _find_asserted_unsupported_horizon(final_answer_text)
+                    if asserted_horizon is not None:
                         verification = VerificationResult(
                             passed=False,
                             total_numbers_checked=verification.total_numbers_checked,
                             verified_count=verification.verified_count,
                             unverified_numbers=[
                                 *verification.unverified_numbers,
-                                f"unsupported horizon '{flagged_phrase}'",
+                                f"unsupported horizon '{asserted_horizon}'",
                             ],
                             details=verification.details,
                         )

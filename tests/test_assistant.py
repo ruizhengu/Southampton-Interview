@@ -220,6 +220,11 @@ def test_bounded_repair_loop_catches_bad_number_and_recovers(
             self.round += 1
             if self.round == 1:
                 return _completion(
+                    "chatcmpl-tool",
+                    tool_calls=[_tool_call("tc_summary", "get_model_and_cluster_summary", {})],
+                )
+            if self.round == 2:
+                return _completion(
                     "chatcmpl-bad",
                     tool_calls=[
                         _tool_call(
@@ -235,7 +240,7 @@ def test_bounded_repair_loop_catches_bad_number_and_recovers(
                     ],
                 )
             # Confirm verifier fed back the unverified number as a tool result
-            tool_msg = next(m for m in kwargs["messages"] if m.get("role") == "tool")
+            tool_msg = next(m for m in reversed(kwargs["messages"]) if m.get("role") == "tool")
             feedback = json.loads(tool_msg["content"])
             assert feedback["ok"] is False
             assert "9.99" in feedback["unverified_numbers"]
@@ -248,8 +253,9 @@ def test_bounded_repair_loop_catches_bad_number_and_recovers(
                         {
                             "status": "answered",
                             "answer": (
-                                "The adjusted OR for 3+ conditions is 3.11 (95% CI 1.95–4.96) "
-                                "in the synthetic cohort."
+                                "The model does not estimate four-year mortality; the adjusted "
+                                "OR for 3+ conditions is 3.11 (95% CI 1.95–4.96) in the "
+                                "synthetic cohort."
                             ),
                             "evidence_sources": ["get_model_and_cluster_summary"],
                             "limitation_note": "Synthetic data only.",
@@ -364,9 +370,10 @@ def test_rejected_or_ignored_tool_args_cannot_poison_verifier_and_flagged_status
                             "query_filtered_cohort",
                             {"age_min": 79.123, "age_max": 70},
                         ),
+                        _tool_call("tc_ok", "get_model_and_cluster_summary", {}),
                     ],
                 )
-            # Both attempts try to cite the poisoned values / unsupported 5-year horizon
+            # Both attempts try to cite the poisoned values / unsupported four-year horizon
             return _completion(
                 f"chatcmpl-poison-{self.round}",
                 tool_calls=[
@@ -376,7 +383,7 @@ def test_rejected_or_ignored_tool_args_cannot_poison_verifier_and_flagged_status
                         {
                             "status": "answered",
                             "answer": (
-                                "The 5-year mortality rate was 79.123% and score was 987654.32."
+                                "The four-year mortality rate was 79.123% and score was 987654.32."
                             ),
                             "evidence_sources": ["query_filtered_cohort"],
                             "limitation_note": "Synthetic data only.",
@@ -400,8 +407,49 @@ def test_rejected_or_ignored_tool_args_cannot_poison_verifier_and_flagged_status
     assert result.verification.passed is False
     assert "79.123%" in result.verification.unverified_numbers
     assert "987654.32" in result.verification.unverified_numbers
-    assert any("5-year mortality" in item for item in result.verification.unverified_numbers)
-    assert result.grounding_payload["tool_outputs"] == []
+    assert any("four-year mortality" in item for item in result.verification.unverified_numbers)
+    assert len(result.grounding_payload["tool_outputs"]) == 1
+
+
+def test_submit_without_compute_tool_evidence_is_rejected(
+    prepared_cohort_and_bundle: tuple[pd.DataFrame, CohortSummary, FittedModelBundle],
+) -> None:
+    prepared, summary, bundle = prepared_cohort_and_bundle
+
+    class SkipToolClient:
+        def __init__(self) -> None:
+            self.chat = SimpleNamespace(completions=self)
+
+        def create(self, **kwargs):
+            return _completion(
+                "chatcmpl-notool",
+                tool_calls=[
+                    _tool_call(
+                        "tc_exit",
+                        "submit_grounded_answer",
+                        {
+                            "status": "answered",
+                            "answer": "The subgroup had 600 deaths.",
+                            "evidence_sources": [],
+                            "limitation_note": "Synthetic data only.",
+                        },
+                    )
+                ],
+            )
+
+    cfg = LLMConfig(api_key="test-key", model="glm-5.3-flash")
+    result = answer_analysis_question(
+        question="How many deaths were in the subgroup?",
+        cohort_summary=summary,
+        artifact=bundle.artifact,
+        config=cfg,
+        prepared_df=prepared,
+        bundle=bundle,
+        client=SkipToolClient(),
+    )
+
+    assert result.status == "deterministic_fallback"
+    assert any("no tool evidence" in s.name for s in result.trace.spans)
 
 
 def test_free_text_only_never_bypasses_typed_exit_gate(
