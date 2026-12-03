@@ -1,54 +1,98 @@
-"""UI smoke and interaction tests for the Streamlit prototype using AppTest."""
+"""UI smoke and interaction tests for MLTC Studio using Streamlit AppTest."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from streamlit.testing.v1 import AppTest
 
+from mltc_risk.workspace_db import list_workflow_runs
+
 APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
-VIEW_MODEL = ":material/analytics: Model & clusters"
-VIEW_AI = ":material/smart_toy: AI assistant & trace"
-VIEW_COHORT = ":material/table_chart: Cohort & Table 1"
 
 
-def test_default_risk_explorer_and_example_loader() -> None:
+@pytest.fixture(autouse=True)
+def isolated_workspace_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Point workspace SQLite storage at a fresh temporary DB for every UI test."""
+    db_path = tmp_path / "test_workspace.db"
+    monkeypatch.setenv("MLTC_WORKSPACE_DB_PATH", str(db_path))
+    return db_path
+
+
+def test_workflow_hub_renders_seeded_workflows() -> None:
     at = AppTest.from_file(APP_PATH, default_timeout=20)
     at.run()
 
     assert not at.exception
-    assert len(at.warning) >= 1
+    assert at.title[0].value == "Workflows"
 
-    # Both synthetic example cards (3.40% and 9.85%) render alongside calculator metrics
+    # All 4 seeded starter workflows have an "Open workflow" button
+    button_keys = {b.key for b in at.button if b.key}
+    assert "open_wf_wf_cohort_stratification" in button_keys
+    assert "open_wf_wf_risk_modeling" in button_keys
+    assert "open_wf_wf_risk_simulation" in button_keys
+    assert "open_wf_wf_ai_analyst" in button_keys
+
+
+def test_risk_simulation_workflow_and_example_loader() -> None:
+    at = AppTest.from_file(APP_PATH, default_timeout=20)
+    at.run()
+
+    at.button(key="open_wf_wf_risk_simulation").click().run()
+    assert not at.exception
+    assert at.title[0].value == "Counterfactual Patient Risk Simulator"
+
     metric_values = [m.value for m in at.metric]
     assert "3.40%" in metric_values
     assert "9.85%" in metric_values
 
-    # Clicking "Load Example A into calculator" sets the calculator output to 3.40% / 1.00x
+    # Clicking "Load Example A into simulator" sets simulator output to 3.40% / 1.00x
     at.button(key="load_example_0").click().run()
     assert not at.exception
     assert at.metric[-4].value == "3.40%"
     assert at.metric[-1].value == "1.00×"
 
+    # "Ask AI Analyst" button opens the contextual side drawer without errors
+    at.button(key="open_ai_drawer_wf_risk_simulation").click().run()
+    assert not at.exception
+    assert at.button(key="drawer_jump_full_ai") is not None
 
-def test_model_and_clusters_view() -> None:
+
+def test_cohort_snapshot_persists_to_sqlite() -> None:
     at = AppTest.from_file(APP_PATH, default_timeout=20)
     at.run()
 
-    at.segmented_control(key="active_view").set_value(VIEW_MODEL).run()
+    at.button(key="open_wf_wf_cohort_stratification").click().run()
+    at.button(key="save_cohort_snapshot_wf_cohort_stratification").click().run()
+    assert not at.exception
+    assert len(at.success) >= 1
+
+    runs = list_workflow_runs(workflow_id="wf_cohort_stratification")
+    assert len(runs) == 1
+    assert runs[0].metrics["n_matched"] == 9170
+
+
+def test_risk_modeling_workflow() -> None:
+    at = AppTest.from_file(APP_PATH, default_timeout=20)
+    at.run()
+
+    at.button(key="open_wf_wf_risk_modeling").click().run()
     assert not at.exception
     assert len(at.info) >= 1
     assert "1.39" in at.info[0].value
 
-    cluster_rates = [m.value for m in at.metric]
-    assert cluster_rates == ["7.75%", "8.69%", "14.91%"]
+    metric_values = [m.value for m in at.metric]
+    assert "7.75%" in metric_values
+    assert "8.69%" in metric_values
+    assert "14.91%" in metric_values
 
 
-def test_cohort_table1_view_and_wave2_toggle() -> None:
+def test_cohort_profiling_workflow_and_wave2_toggle() -> None:
     at = AppTest.from_file(APP_PATH, default_timeout=20)
     at.run()
 
-    at.segmented_control(key="active_view").set_value(VIEW_COHORT).run()
+    at.button(key="open_wf_wf_cohort_stratification").click().run()
     assert not at.exception
 
     metric_values = {m.label: m.value for m in at.metric}
@@ -56,7 +100,7 @@ def test_cohort_table1_view_and_wave2_toggle() -> None:
     assert metric_values["Recorded deaths (dead = yes)"] == "600"
     assert metric_values["Crude mortality rate"] == "6.54%"
 
-    at.sidebar.checkbox[0].set_value(False).run()
+    at.toggle(key="wf_wave2_wf_cohort_stratification").set_value(False).run()
     assert not at.exception
 
     metric_values = {m.label: m.value for m in at.metric}
@@ -64,31 +108,21 @@ def test_cohort_table1_view_and_wave2_toggle() -> None:
     assert metric_values["Recorded deaths (dead = yes)"] == "654"
 
 
-def test_ai_assistant_view_renders_saved_examples_and_refusal() -> None:
+def test_ai_analyst_workflow_refusal_and_profile_persistence() -> None:
     at = AppTest.from_file(APP_PATH, default_timeout=20)
     at.run()
 
-    at.segmented_control(key="active_view").set_value(VIEW_AI).run()
+    # Load Example A (0 conditions) in Risk Simulation, go back, open AI Analyst
+    at.button(key="open_wf_wf_risk_simulation").click().run()
+    at.button(key="load_example_0").click().run()
+    at.button(key="btn_back_to_workflows").click().run()
+    at.button(key="open_wf_wf_ai_analyst").click().run()
     assert not at.exception
 
-    # Clicking starter chip 3 (unsupported prescribing/survival question) triggers guardrail refusal
+    # Starter chip 3 triggers deterministic out-of-scope guardrail refusal
     at.button(key="starter_chip_2").click().run()
     assert not at.exception
     assert any("cannot answer" in w.value.lower() for w in at.warning)
-    metric_values = {m.label: m.value for m in at.metric}
-    assert metric_values["Privacy & request ID"] == "0 raw rows sent"
-
-
-def test_selected_profile_persists_across_view_navigation_and_ai_submit() -> None:
-    at = AppTest.from_file(APP_PATH, default_timeout=20)
-    at.run()
-
-    # Select Example A (0 conditions) in Risk explorer, then navigate to AI view and submit
-    at.button(key="load_example_0").click().run()
-    at.segmented_control(key="active_view").set_value(VIEW_AI).run()
-    at.text_input[0].set_value("What is the 2-year survival probability?")
-    at.button(key="FormSubmitter:ai_question_form-Run bounded agent").click().run()
-    assert not at.exception
 
     active_res = at.session_state["active_ai_result"]
     assert active_res.status == "refused_out_of_scope"
@@ -96,3 +130,16 @@ def test_selected_profile_persists_across_view_navigation_and_ai_submit() -> Non
         active_res.grounding_payload["base_summary"]["active_calculator_profile"]["n_conditions"]
         == 0
     )
+
+
+def test_data_sources_page_renders_quality_and_metrics() -> None:
+    at = AppTest.from_file(APP_PATH, default_timeout=20)
+    at.run()
+    at.switch_page("app_pages/data_sources.py").run()
+
+    assert not at.exception
+    assert at.title[0].value == "Data sources"
+    metric_values = {m.label: m.value for m in at.metric}
+    assert metric_values["Raw records"] == "16,731"
+    assert metric_values["Wave-2 MLTC cohort"] == "9,170"
+    assert metric_values["Complete-case analytic cohort"] == "9,156"
