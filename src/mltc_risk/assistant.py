@@ -126,8 +126,9 @@ _HORIZON_NEGATION_PATTERN = re.compile(
 def _find_asserted_unsupported_horizon(text: str) -> str | None:
     """Return an asserted N-year mortality/survival phrase, ignoring negated disclaimers."""
     for match in _UNSUPPORTED_HORIZON_OUTPUT_PATTERN.finditer(text):
-        prefix = text[max(0, match.start() - 45) : match.start()]
-        if not _HORIZON_NEGATION_PATTERN.search(prefix):
+        window = text[max(0, match.start() - 45) : match.start()]
+        clause_prefix = re.split(r"[.!?;\n]", window)[-1]
+        if not _HORIZON_NEGATION_PATTERN.search(clause_prefix):
             return match.group(0)
     return None
 

@@ -11,6 +11,7 @@ import pytest
 from mltc_risk.assistant import (
     DEFAULT_SAVED_EXAMPLES_PATH,
     LLMConfig,
+    _find_asserted_unsupported_horizon,
     answer_analysis_question,
     build_grounding_payload,
     load_saved_examples,
@@ -450,6 +451,19 @@ def test_submit_without_compute_tool_evidence_is_rejected(
 
     assert result.status == "deterministic_fallback"
     assert any("no tool evidence" in s.name for s in result.trace.spans)
+
+
+def test_horizon_negation_is_scoped_to_same_clause() -> None:
+    assert (
+        _find_asserted_unsupported_horizon("No cancer. The five-year mortality risk is 3.59%.")
+        == "five-year mortality"
+    )
+    assert (
+        _find_asserted_unsupported_horizon(
+            "The model does not estimate five-year mortality; it predicts recorded death."
+        )
+        is None
+    )
 
 
 def test_free_text_only_never_bypasses_typed_exit_gate(
