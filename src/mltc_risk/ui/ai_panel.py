@@ -298,46 +298,58 @@ def _prefill_ai_question(prompt_text: str) -> None:
     st.session_state["ai_question_input"] = prompt_text
 
 
+def render_agent_status_badge(config: LLMConfig | None = None) -> None:
+    """Render the live/offline agent status badge."""
+    cfg = config or _get_llm_config()
+    if cfg.is_configured:
+        st.badge(
+            f"Live · {cfg.model}",
+            icon=":material/bolt:",
+            color="green",
+        )
+    else:
+        st.badge(
+            "Offline replay",
+            icon=":material/history:",
+            color="blue",
+        )
+
+
+def render_agent_info_popover(config: LLMConfig | None = None) -> None:
+    """Render an icon-only popover summarizing agent endpoint, tools, and guardrails."""
+    cfg = config or _get_llm_config()
+    with st.popover("", icon=":material/info:", help="Capabilities & scope"):
+        if cfg.is_configured:
+            st.markdown(f"**Endpoint:** `{cfg.provider_host}` (`{cfg.model}`)")
+        else:
+            st.markdown(
+                "**Mode:** Offline replay (no `LLM_API_KEY` set). "
+                "Starter prompts match saved GLM traces; unsupported questions still run live."
+            )
+        st.markdown(
+            """
+            **In scope (read-only Python tools · 0 raw patient rows):**
+            - `query_filtered_cohort` — aggregated subgroup stats & prevalence
+            - `predict_synthetic_profile_risk` — live adjusted risk comparisons
+            - `get_model_and_cluster_summary` — ORs, 95% CIs, and MLTC clusters
+
+            **Out of scope (refused before LLM call):**
+            - Clinical prescribing, treatment, or diagnostic advice
+            - Fixed time-horizon survival (e.g. 5-year survival curves)
+            - Unmeasured biomarkers (cholesterol, creatinine, BMI, smoking)
+            """
+        )
+
+
 def _render_agent_status_bar(config: LLMConfig) -> None:
-    """Render agent status on the left and a compact icon-only info popover on the right."""
+    """Render status badge and info popover side by side for compact drawer layouts."""
     with st.container(
         horizontal=True,
         horizontal_alignment="distribute",
         vertical_alignment="center",
     ):
-        if config.is_configured:
-            st.badge(
-                f"Live · {config.model}",
-                icon=":material/bolt:",
-                color="green",
-            )
-        else:
-            st.badge(
-                "Offline replay",
-                icon=":material/history:",
-                color="blue",
-            )
-        with st.popover("", icon=":material/info:", help="Capabilities & scope"):
-            if config.is_configured:
-                st.markdown(f"**Endpoint:** `{config.provider_host}` (`{config.model}`)")
-            else:
-                st.markdown(
-                    "**Mode:** Offline replay (no `LLM_API_KEY` set). "
-                    "Starter prompts match saved GLM traces; unsupported questions still run live."
-                )
-            st.markdown(
-                """
-                **In scope (read-only Python tools · 0 raw patient rows):**
-                - `query_filtered_cohort` — aggregated subgroup stats & prevalence
-                - `predict_synthetic_profile_risk` — live adjusted risk comparisons
-                - `get_model_and_cluster_summary` — ORs, 95% CIs, and MLTC clusters
-
-                **Out of scope (refused before LLM call):**
-                - Clinical prescribing, treatment, or diagnostic advice
-                - Fixed time-horizon survival (e.g. 5-year survival curves)
-                - Unmeasured biomarkers (cholesterol, creatinine, BMI, smoking)
-                """
-            )
+        render_agent_status_badge(config)
+        render_agent_info_popover(config)
 
 
 def render_ai_analyst_workflow(
@@ -349,8 +361,6 @@ def render_ai_analyst_workflow(
     """Render the full-page AI Analyst workflow with starter chips, trace, and run history."""
     config = _get_llm_config()
     saved_examples = get_saved_ai_examples()
-
-    _render_agent_status_bar(config)
 
     chip_specs = [
         (":material/filter_alt: Subgroup: women 70–80, 2+ MLTC", DEFAULT_EXAMPLE_QUESTIONS[0]),

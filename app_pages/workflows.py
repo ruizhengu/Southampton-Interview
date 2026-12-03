@@ -5,7 +5,12 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from mltc_risk.ui.ai_panel import open_ai_assistant_drawer, render_ai_analyst_workflow
+from mltc_risk.ui.ai_panel import (
+    open_ai_assistant_drawer,
+    render_agent_info_popover,
+    render_agent_status_badge,
+    render_ai_analyst_workflow,
+)
 from mltc_risk.ui.shared import (
     DATA_SOURCE_DISPLAY_NAME,
     DATA_SOURCE_FILE_NAME,
@@ -218,7 +223,10 @@ def _render_workflow_detail(workflow: WorkflowRecord) -> None:
             st.session_state["active_workflow_id"] = None
             st.rerun()
     with action_col:
-        if workflow.workflow_type != "ai_analyst" and st.button(
+        if workflow.workflow_type == "ai_analyst":
+            with st.container(horizontal=True, horizontal_alignment="right"):
+                render_agent_info_popover()
+        elif st.button(
             "Ask AI Analyst",
             key=f"open_ai_drawer_{workflow.id}",
             type="primary",
@@ -231,14 +239,18 @@ def _render_workflow_detail(workflow: WorkflowRecord) -> None:
     with st.container(horizontal=True, vertical_alignment="center"):
         st.badge(meta.label, icon=meta.icon, color=meta.badge_color)
         st.badge(DATA_SOURCE_DISPLAY_NAME, icon=":material/database:", color="gray")
+        if workflow.workflow_type == "ai_analyst":
+            render_agent_status_badge()
     st.caption(workflow.description)
-    st.divider()
 
     if workflow.workflow_type == "cohort_profiling":
+        st.divider()
         render_cohort_profiling_workflow(workflow, get_prepared_cohort())
     elif workflow.workflow_type == "risk_modeling":
+        st.divider()
         render_risk_modeling_workflow(workflow, get_fitted_bundle())
     elif workflow.workflow_type == "risk_simulation":
+        st.divider()
         render_risk_simulation_workflow(workflow, get_fitted_bundle())
     else:
         render_ai_analyst_workflow(
