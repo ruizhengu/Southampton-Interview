@@ -79,10 +79,9 @@ def test_risk_modeling_workflow() -> None:
 
     at.button(key="open_wf_wf_risk_modeling").click().run()
     assert not at.exception
-    assert len(at.info) >= 1
-    assert "1.39" in at.info[0].value
 
     metric_values = [m.value for m in at.metric]
+    assert "1.39×" in metric_values
     assert "7.75%" in metric_values
     assert "8.69%" in metric_values
     assert "14.91%" in metric_values

@@ -12,36 +12,27 @@ Prototype repository for the University of Southampton (HMAI) **Research Fellow 
 - **Bounded 4-Tool AI Agent (`src/mltc_risk/assistant.py`):** *"Compiler, not a chatbot"* architecture using the official OpenAI SDK (defaulting to Z.AI `glm-5.3-flash`, swappable via `LLM_BASE_URL`) with read-only/compute-only Python tools (`0` raw patient rows leave Python), a typed exit gate (`submit_grounded_answer`), deterministic numeric verification with 1-retry bounded repair, pre-call scope guardrails, OpenTelemetry GenAI-aligned tracing, and saved offline examples (`artifacts/saved_ai_examples.json`).
 - **Interactive Prototype (`app.py`):** Locally runnable (and Streamlit Community Cloud–ready) 4-view UI: **Risk explorer**, **Model & clusters**, **AI assistant & trace**, and **Cohort & Table 1**.
 
-## Bounded AI Architecture
+## Bounded AI Agent Flow
 
 ```mermaid
-flowchart TD
-    subgraph DATA["Deterministic Data & Model Layer (Pure Python — 0 Raw Rows Leave Here)"]
-        DTA["Synthetic Stata File (16,731 rows)"] --> CLEAN["data.py: Labels, .o:other, dead vs survived"]
-        CLEAN --> MODEL["model.py: Wave-2 Logit (n=9,156) + 3 Clusters (n=1,430)"]
-        CLEAN --> FILTER["cohort.py: Aggregated subgroup filter"]
+flowchart LR
+    Q["User Question"] --> GUARD{"Pre-call Guardrail"}
+    GUARD -->|"Out of scope (0 tokens)"| REFUSE["Refuse"]
+    GUARD -->|"In scope"| GATHER
+
+    subgraph GATHER["Step 1: Gather Evidence"]
+        LLM["LLM (glm-5.3-flash)"] <-->|"Tool call / aggregated JSON (0 raw rows)"| TOOLS["Read-Only Tools: cohort · risk · ORs"]
     end
 
-    Q["User Question"] --> GUARD{"Pre-call scope_guardrail"}
-    GUARD -->|"Out of scope (0 tokens)"| REFUSE["Deterministic Refusal"]
-    GUARD -->|"In scope"| P1
+    GATHER -->|"Submit draft"| EXIT
 
-    subgraph P1["Phase 1: Gather Evidence (Compute Tool Loop — Required First)"]
-        LLM1["OpenAI SDK → Z.AI glm-5.3-flash"] -->|"Call compute tool(s)"| TOOLS["Read/Compute Tools: get_model_and_cluster_summary · query_filtered_cohort · predict_synthetic_profile_risk"]
-        TOOLS -->|"Aggregated JSON only (0 raw rows)"| LLM1
+    subgraph EXIT["Step 2: Verify & Exit"]
+        GATE["submit_grounded_answer"] --> CHECK{"Numeric & Horizon Check"}
+        CHECK -->|"Pass"| DONE["Verified Answer + Live Trace"]
+        CHECK -->|"Budget hit"| FLAG["Flagged Answer"]
     end
 
-    MODEL -.-> TOOLS
-    FILTER -.-> TOOLS
-
-    P1 -->|"Once >=1 tool output collected"| P2
-
-    subgraph P2["Phase 2: Verified Exit Gate (Only Valid Exit)"]
-        EXIT["submit_grounded_answer(status, answer, evidence_sources)"] --> VER{"verify_numeric_grounding + horizon check"}
-        VER -->|"All claims verified"| PASS["Verified Answer + Live Step Trace"]
-        VER -->|"Mismatch (<=1 repair retry)"| P1
-        VER -->|"Budget exhausted"| FLAG["Flagged Unverified Answer (status = flagged_unverified)"]
-    end
+    CHECK -.->|"Mismatch (<=1 retry)"| LLM
 ```
 
 ## Quickstart

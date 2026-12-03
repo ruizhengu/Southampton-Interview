@@ -293,6 +293,45 @@ def run_ai_query(
     return result
 
 
+def _render_agent_status_bar(config: LLMConfig) -> None:
+    """Render a compact status badge row with an on-demand capabilities & scope popover."""
+    with st.container(horizontal=True, vertical_alignment="center"):
+        if config.is_configured:
+            st.badge(
+                f"Live · {config.model}",
+                icon=":material/bolt:",
+                color="green",
+            )
+        else:
+            st.badge(
+                "Offline replay",
+                icon=":material/history:",
+                color="blue",
+            )
+        st.badge("0 raw rows", icon=":material/shield:", color="gray")
+        with st.popover("Capabilities & scope", icon=":material/info:"):
+            if config.is_configured:
+                st.markdown(f"**Endpoint:** `{config.provider_host}` (`{config.model}`)")
+            else:
+                st.markdown(
+                    "**Mode:** Offline replay (no `LLM_API_KEY` set). "
+                    "Starter chips load saved GLM traces; unsupported questions still run live."
+                )
+            st.markdown(
+                """
+                **In scope (read-only Python tools · 0 raw patient rows):**
+                - `query_filtered_cohort` — aggregated subgroup stats & prevalence
+                - `predict_synthetic_profile_risk` — live adjusted risk comparisons
+                - `get_model_and_cluster_summary` — ORs, 95% CIs, and MLTC clusters
+
+                **Out of scope (refused before LLM call):**
+                - Clinical prescribing, treatment, or diagnostic advice
+                - Fixed time-horizon survival (e.g. 5-year survival curves)
+                - Unmeasured biomarkers (cholesterol, creatinine, BMI, smoking)
+                """
+            )
+
+
 def render_ai_analyst_workflow(
     workflow_id: str,
     df: pd.DataFrame,
@@ -303,28 +342,7 @@ def render_ai_analyst_workflow(
     config = _get_llm_config()
     saved_examples = get_saved_ai_examples()
 
-    if config.is_configured:
-        st.success(
-            f"Connected to `{config.provider_host}` (`{config.model}`). "
-            "Starter chips and custom questions run live read-only Python tools over the "
-            "synthetic cohort (0 raw rows leave Python).",
-            title="Live bounded tool agent ready",
-            icon=":material/bolt:",
-        )
-    else:
-        st.info(
-            "No `LLM_API_KEY` configured. Starter chips load saved offline traces captured "
-            "from the agent, and unsupported questions still run the live guardrail.",
-            title="Offline replay mode (no API credentials required)",
-            icon=":material/history:",
-        )
-
-    st.caption(
-        "**Capabilities:** query aggregated cohort subgroups (`query_filtered_cohort`), "
-        "run synthetic risk comparisons (`predict_synthetic_profile_risk`), and explain ORs & "
-        "clusters (`get_model_and_cluster_summary`). **Out of scope:** prescribing advice, "
-        "N-year survival curves, and unmeasured biomarkers."
-    )
+    _render_agent_status_bar(config)
 
     chip_specs = [
         (":material/filter_alt: Subgroup: women 70–80, 2+ MLTC", DEFAULT_EXAMPLE_QUESTIONS[0]),
@@ -351,12 +369,10 @@ def render_ai_analyst_workflow(
     with st.form("ai_question_form"):
         user_question = st.text_input(
             "Ask a question about the synthetic MLTC cohort or a hypothetical patient profile",
-            placeholder=(
-                "e.g. Compare mortality risk for a 72-year-old widowed man with 0 vs 3 conditions"
-            ),
+            placeholder="Ask about subgroups, risk comparisons, or odds ratios...",
         )
         submitted = st.form_submit_button(
-            "Run bounded agent",
+            "Execute",
             icon=":material/send:",
             type="primary",
         )
@@ -419,15 +435,8 @@ def open_ai_assistant_drawer(source_workflow_type: WorkflowType, source_workflow
     config = _get_llm_config()
     saved_examples = get_saved_ai_examples()
 
-    st.caption(f"Opened from **{ctx['source_workflow']}** · 0 raw patient rows leave Python.")
-    st.info(ctx["context_note"], icon=":material/info:")
-
-    mode_badge = (
-        f":green[:material/bolt: Live API ({config.model})]"
-        if config.is_configured
-        else ":blue[:material/history: Offline replay + live guardrail]"
-    )
-    st.markdown(mode_badge)
+    _render_agent_status_bar(config)
+    st.caption(f"From **{ctx['source_workflow']}** · {ctx['context_note']}")
 
     if config.is_configured:
         st.caption("Suggested contextual prompts")
@@ -462,10 +471,10 @@ def open_ai_assistant_drawer(source_workflow_type: WorkflowType, source_workflow
     with st.form("drawer_ai_form"):
         drawer_q = st.text_input(
             "Ask a question",
-            placeholder="Ask about this cohort, model ORs, or active profile...",
+            placeholder="Ask about subgroups, risk comparisons, or odds ratios...",
         )
         drawer_submit = st.form_submit_button(
-            "Ask AI Analyst",
+            "Execute",
             icon=":material/send:",
             type="primary",
             width="stretch",
