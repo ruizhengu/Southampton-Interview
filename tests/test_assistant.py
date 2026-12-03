@@ -185,6 +185,7 @@ def test_bounded_tool_agent_executes_compute_tool_and_exits_via_answer_tool(
     cfg = LLMConfig(
         api_key="test-key", base_url="https://api.z.ai/api/paas/v4/", model="glm-5.3-flash"
     )
+    events: list[tuple[str, str]] = []
     result = answer_analysis_question(
         question="Mortality rate and diabetes prevalence in women aged 70-80 with 2+ conditions?",
         cohort_summary=summary,
@@ -193,6 +194,7 @@ def test_bounded_tool_agent_executes_compute_tool_and_exits_via_answer_tool(
         prepared_df=prepared,
         bundle=bundle,
         client=TwoRoundToolClient(),
+        on_event=lambda phase, msg, _detail: events.append((phase, msg)),
     )
 
     assert result.status == "answered"
@@ -202,6 +204,16 @@ def test_bounded_tool_agent_executes_compute_tool_and_exits_via_answer_tool(
     assert result.trace.repair_attempts == 0
     assert result.trace.raw_rows_sent == 0
     assert result.evidence_sources == ["query_filtered_cohort"]
+    event_phases = [p for p, _ in events]
+    assert event_phases == [
+        "step_done",
+        "llm_start",
+        "step_done",
+        "tool_done",
+        "llm_start",
+        "step_done",
+        "exit_gate",
+    ]
     span_names = [s.name for s in result.trace.spans]
     assert "tool:query_filtered_cohort" in span_names
     assert "exit:submit_grounded_answer" in span_names

@@ -7,7 +7,7 @@ import os
 import re
 import time
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -685,6 +685,9 @@ def _execute_compute_tool(
     return {"error": f"Unknown tool: {tool_name}"}
 
 
+AgentEventCallback = Callable[[str, str, dict[str, Any] | None], None]
+
+
 def answer_analysis_question(
     question: str,
     cohort_summary: CohortSummary,
@@ -695,12 +698,17 @@ def answer_analysis_question(
     bundle: FittedModelBundle | None = None,
     client: Any | None = None,
     fallback_on_error: bool = False,
+    on_event: AgentEventCallback | None = None,
 ) -> AssistantResult:
     """Run the bounded 4-tool grounded agent with typed exit gate and numeric verification."""
     trace_start = time.perf_counter()
     trace_id = uuid.uuid4().hex
     timestamp_utc = datetime.now(UTC).isoformat(timespec="seconds")
     spans: list[TraceSpan] = []
+
+    def _emit(phase: str, message: str, detail: dict[str, Any] | None = None) -> None:
+        if on_event is not None:
+            on_event(phase, message, detail)
 
     # Span 1: Base grounding context (0 raw rows)
     t0 = time.perf_counter()
@@ -719,13 +727,20 @@ def answer_analysis_question(
     # Span 2: Deterministic pre-call guardrail
     t1 = time.perf_counter()
     in_scope, refusal_reason = check_question_scope(question)
+    guard_ms = round((time.perf_counter() - t1) * 1000, 2)
     spans.append(
         TraceSpan(
             name="scope_guardrail",
             status="ok" if in_scope else "refused",
-            duration_ms=round((time.perf_counter() - t1) * 1000, 2),
+            duration_ms=guard_ms,
             attributes={"in_scope": in_scope},
         )
+    )
+    scope_label = "in scope" if in_scope else "refused out of scope"
+    _emit(
+        "step_done" if in_scope else "step_error",
+        f"Scope guardrail: {scope_label} ({guard_ms:.1f} ms)",
+        {"in_scope": in_scope},
     )
 
     if not in_scope:
@@ -807,6 +822,7 @@ def answer_analysis_question(
 
     try:
         for round_idx in range(1, MAX_AGENT_ROUNDS + 1):
+            _emit("llm_start", f"Inferencing with {config.model} (round {round_idx})...", None)
             t_llm = time.perf_counter()
             completion = llm_client.chat.completions.create(
                 model=config.model,
@@ -846,6 +862,12 @@ def answer_analysis_question(
                         "tool_calls": requested_names,
                     },
                 )
+            )
+            next_action = ", ".join(requested_names) if requested_names else "text reply"
+            _emit(
+                "step_done",
+                f"LLM round {round_idx} complete ({llm_ms:.0f} ms) → {next_action}",
+                {"model": config.model, "tool_calls": requested_names},
             )
 
             # Append assistant turn to conversation history
@@ -1014,6 +1036,14 @@ def answer_analysis_question(
                                 },
                             )
                         )
+                        _emit(
+                            "exit_gate",
+                            (
+                                f"Validated exit gate: {verification.verified_count}/"
+                                f"{verification.total_numbers_checked} numbers matched"
+                            ),
+                            {"passed": True},
+                        )
                         typed_exit_accepted = True
                         exited_cleanly = True
                         break
@@ -1047,6 +1077,11 @@ def answer_analysis_question(
                                     "repair_attempt": repair_attempts,
                                 },
                             )
+                        )
+                        _emit(
+                            "step_error",
+                            "Numeric check flagged mismatch — requesting bounded repair retry",
+                            {"unverified_numbers": verification.unverified_numbers},
                         )
                         continue
 
@@ -1095,6 +1130,11 @@ def answer_analysis_question(
                             "output": tool_output,
                         },
                     )
+                )
+                _emit(
+                    "tool_done" if tool_succeeded else "step_error",
+                    f"Computed tool `{fn_name}` ({tool_ms:.1f} ms · 0 raw rows)",
+                    {"arguments": parsed_args, "output": tool_output},
                 )
 
             if exited_cleanly:

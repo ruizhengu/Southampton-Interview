@@ -474,11 +474,12 @@ def _render_ai_result(result: AssistantResult) -> None:
 
         # Native Streamlit 1.68 connected agent-step timeline (compact toggle + nested steps)
         trace_label = (
-            f"Execution trace · {len(trace.spans)} steps · {trace.total_latency_ms:.0f} ms · "
+            f"Agent activity trace · {len(trace.spans)} steps · {trace.total_latency_ms:.0f} ms · "
             f"{trace.tool_calls_count} tool call(s) · {trace.raw_rows_sent} raw rows"
         )
         outer_state = "error" if any(s.status == "error" for s in trace.spans) else "complete"
-        with st.status(trace_label, type="compact", state=outer_state):
+        expand_trace = bool(st.session_state.get("expand_ai_trace", False))
+        with st.status(trace_label, type="compact", state=outer_state, expanded=expand_trace):
             for span in trace.spans:
                 step_state = "error" if span.status == "error" else "complete"
                 step_title = f"{span.name} ({span.duration_ms:.1f} ms)"
@@ -537,10 +538,11 @@ def _render_ai_result(result: AssistantResult) -> None:
         else f"Flagged ({len(ver.unverified_numbers)})"
     )
     t2.metric(
-        "Numeric verification",
-        f"{ver.verified_count}/{ver.total_numbers_checked} verified",
+        "Numbers verified",
+        f"{ver.verified_count}/{ver.total_numbers_checked} matched",
         delta=ver_label,
         delta_color="normal" if ver.passed else "inverse",
+        help="Every number cited in the AI reply is checked against Python tool outputs.",
     )
     tok_text = (
         f"{trace.gen_ai_usage_input_tokens} in / {trace.gen_ai_usage_output_tokens} out"
@@ -609,23 +611,49 @@ def _run_live_or_guardrail_query(
     cohort_summary: CohortSummary,
     config: LLMConfig,
 ) -> None:
-    """Execute a question through the bounded 4-tool agent and store the result."""
+    """Execute a question through the bounded 4-tool agent with live step progress."""
     active_profile: PatientProfile = st.session_state["saved_profile"]
     active_pred = predict_patient_risk(bundle, active_profile)
     try:
-        with st.spinner("Running bounded tool agent and numeric verification..."):
-            result = answer_analysis_question(
-                question=question,
-                cohort_summary=cohort_summary,
-                artifact=bundle.artifact,
-                config=config,
-                active_prediction=active_pred,
-                prepared_df=df,
-                bundle=bundle,
-                fallback_on_error=True,
-            )
+        live_box = st.status(
+            ":shimmer[Running bounded tool agent...]",
+            type="compact",
+            expanded=True,
+        )
+
+        def _handle_event(phase: str, message: str, detail: dict | None) -> None:
+            if phase == "llm_start":
+                live_box.update(label=f":shimmer[{message}]", state="running")
+                return
+            step_state = "error" if phase == "step_error" else "complete"
+            step = live_box.status(message, type="step", state=step_state)
+            if detail:
+                step.json(detail)
+
+        result = answer_analysis_question(
+            question=question,
+            cohort_summary=cohort_summary,
+            artifact=bundle.artifact,
+            config=config,
+            active_prediction=active_pred,
+            prepared_df=df,
+            bundle=bundle,
+            fallback_on_error=True,
+            on_event=_handle_event,
+        )
+        final_state = "error" if result.status == "flagged_unverified" else "complete"
+        live_box.update(
+            label=(
+                f"Finished {len(result.trace.spans)} steps in "
+                f"{result.trace.total_latency_ms:.0f} ms"
+            ),
+            state=final_state,
+            expanded=False,
+        )
         st.session_state["active_ai_result"] = result
+        st.session_state["expand_ai_trace"] = True
     except RuntimeError as exc:
+        live_box.update(label="Live API key not configured", state="error", expanded=False)
         st.error(str(exc), title="Live API key not configured", icon=":material/key_off:")
 
 

@@ -16,26 +16,32 @@ Prototype repository for the University of Southampton (HMAI) **Research Fellow 
 
 ```mermaid
 flowchart TD
-    subgraph DATA["1. Deterministic Data & Model Layer (Pure Python — Raw Rows Stop Here)"]
-        DTA["Synthetic Stata File (16,731 rows)"] --> CLEAN["data.py: Label checks, .o:other preserved, dead vs survived"]
-        CLEAN --> MODEL["model.py: Wave-2 Complete-Case Logit (n=9,156) + 3 Clusters (n=1,430)"]
+    subgraph DATA["Deterministic Data & Model Layer (Pure Python — 0 Raw Rows Leave Here)"]
+        DTA["Synthetic Stata File (16,731 rows)"] --> CLEAN["data.py: Labels, .o:other, dead vs survived"]
+        CLEAN --> MODEL["model.py: Wave-2 Logit (n=9,156) + 3 Clusters (n=1,430)"]
         CLEAN --> FILTER["cohort.py: Aggregated subgroup filter"]
     end
 
-    subgraph AGENT["2. Bounded 4-Tool Agent (OTel GenAI Traced · 0 Raw Rows in Context)"]
-        Q["User Question"] --> GUARD{"Pre-call scope_guardrail"}
-        GUARD -->|"Out of scope (0 tokens)"| REFUSE["Deterministic Refusal"]
-        GUARD -->|"In scope"| LLM["OpenAI SDK → Z.AI glm-5.3-flash"]
-        LLM -->|"Tool call"| TOOLS["Read/Compute Tools: get_model_and_cluster_summary · query_filtered_cohort · predict_synthetic_profile_risk"]
-        TOOLS -->|"Aggregated JSON only"| LLM
-        LLM -->|"Exit tool"| EXIT{"submit_grounded_answer + verify_numeric_grounding"}
-        EXIT -->|"Passed"| PASS["Verified Answer + Native Step Trace"]
-        EXIT -->|"Unverified (<=1 retry)"| LLM
-        EXIT -->|"Budget exhausted"| FLAG["Flagged Answer (surfaces exact unverified numbers)"]
+    Q["User Question"] --> GUARD{"Pre-call scope_guardrail"}
+    GUARD -->|"Out of scope (0 tokens)"| REFUSE["Deterministic Refusal"]
+    GUARD -->|"In scope"| P1
+
+    subgraph P1["Phase 1: Gather Evidence (Compute Tool Loop — Required First)"]
+        LLM1["OpenAI SDK → Z.AI glm-5.3-flash"] -->|"Call compute tool(s)"| TOOLS["Read/Compute Tools: get_model_and_cluster_summary · query_filtered_cohort · predict_synthetic_profile_risk"]
+        TOOLS -->|"Aggregated JSON only (0 raw rows)"| LLM1
     end
 
     MODEL -.-> TOOLS
     FILTER -.-> TOOLS
+
+    P1 -->|"Once >=1 tool output collected"| P2
+
+    subgraph P2["Phase 2: Verified Exit Gate (Only Valid Exit)"]
+        EXIT["submit_grounded_answer(status, answer, evidence_sources)"] --> VER{"verify_numeric_grounding + horizon check"}
+        VER -->|"All claims verified"| PASS["Verified Answer + Live Step Trace"]
+        VER -->|"Mismatch (<=1 repair retry)"| P1
+        VER -->|"Budget exhausted"| FLAG["Flagged Unverified Answer (status = flagged_unverified)"]
+    end
 ```
 
 ## Quickstart
