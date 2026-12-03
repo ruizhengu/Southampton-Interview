@@ -118,8 +118,13 @@ def test_ai_analyst_workflow_refusal_and_profile_persistence() -> None:
     at.button(key="open_wf_wf_ai_analyst").click().run()
     assert not at.exception
 
-    # Starter chip 3 triggers deterministic out-of-scope guardrail refusal
+    # Starter chip 3 pastes the prescribing/5-year question into the input box without auto-running
     at.button(key="starter_chip_2").click().run()
+    assert not at.exception
+    assert "prescribe" in at.text_input(key="ai_question_input").value.lower()
+
+    # Clicking Execute runs the deterministic out-of-scope guardrail refusal
+    at.button(key="FormSubmitter:ai_question_form-Execute").click().run()
     assert not at.exception
     assert any("cannot answer" in w.value.lower() for w in at.warning)
 

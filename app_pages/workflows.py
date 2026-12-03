@@ -8,6 +8,7 @@ import streamlit as st
 from mltc_risk.ui.ai_panel import open_ai_assistant_drawer, render_ai_analyst_workflow
 from mltc_risk.ui.shared import (
     DATA_SOURCE_DISPLAY_NAME,
+    DATA_SOURCE_FILE_NAME,
     WORKFLOW_TYPE_META,
     format_timestamp_short,
     get_cohort_summary,
@@ -20,6 +21,7 @@ from mltc_risk.ui.workflow_views import (
     render_risk_simulation_workflow,
 )
 from mltc_risk.workspace_db import (
+    DEFAULT_DATA_SOURCE_ID,
     VALID_WORKFLOW_TYPES,
     WorkflowRecord,
     WorkflowType,
@@ -33,7 +35,14 @@ from mltc_risk.workspace_db import (
 
 @st.dialog("Create workflow", width="medium")
 def _open_create_workflow_dialog() -> None:
-    st.caption(f"Data source: **{DATA_SOURCE_DISPLAY_NAME}** (read-only)")
+    data_sources = {
+        DEFAULT_DATA_SOURCE_ID: f"{DATA_SOURCE_DISPLAY_NAME} ({DATA_SOURCE_FILE_NAME} · read-only)",
+    }
+    selected_source: str = st.selectbox(
+        "Data source",
+        options=list(data_sources),
+        format_func=lambda ds_id: data_sources[ds_id],
+    )
     type_options = list(VALID_WORKFLOW_TYPES)
     selected_type: WorkflowType = st.selectbox(
         "Workflow type",
@@ -58,6 +67,7 @@ def _open_create_workflow_dialog() -> None:
             name=name.strip(),
             workflow_type=selected_type,
             description=description.strip() or WORKFLOW_TYPE_META[selected_type].summary,
+            data_source_id=selected_source,
         )
         st.session_state["active_workflow_id"] = created.id
         st.rerun()

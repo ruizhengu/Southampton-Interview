@@ -293,9 +293,18 @@ def run_ai_query(
     return result
 
 
+def _prefill_ai_question(prompt_text: str) -> None:
+    """Populate the AI Analyst question input without auto-executing."""
+    st.session_state["ai_question_input"] = prompt_text
+
+
 def _render_agent_status_bar(config: LLMConfig) -> None:
-    """Render a compact status badge row with an on-demand capabilities & scope popover."""
-    with st.container(horizontal=True, vertical_alignment="center"):
+    """Render agent status on the left and a compact icon-only info popover on the right."""
+    with st.container(
+        horizontal=True,
+        horizontal_alignment="distribute",
+        vertical_alignment="center",
+    ):
         if config.is_configured:
             st.badge(
                 f"Live · {config.model}",
@@ -308,14 +317,13 @@ def _render_agent_status_bar(config: LLMConfig) -> None:
                 icon=":material/history:",
                 color="blue",
             )
-        st.badge("0 raw rows", icon=":material/shield:", color="gray")
-        with st.popover("Capabilities & scope", icon=":material/info:"):
+        with st.popover("", icon=":material/info:", help="Capabilities & scope"):
             if config.is_configured:
                 st.markdown(f"**Endpoint:** `{config.provider_host}` (`{config.model}`)")
             else:
                 st.markdown(
                     "**Mode:** Offline replay (no `LLM_API_KEY` set). "
-                    "Starter chips load saved GLM traces; unsupported questions still run live."
+                    "Starter prompts match saved GLM traces; unsupported questions still run live."
                 )
             st.markdown(
                 """
@@ -353,23 +361,19 @@ def render_ai_analyst_workflow(
     for idx, (col, (chip_label, chip_question)) in enumerate(
         zip(chip_cols, chip_specs, strict=True)
     ):
-        if col.button(chip_label, key=f"starter_chip_{idx}", width="stretch"):
-            if config.is_configured or idx == 2:
-                run_ai_query(
-                    chip_question,
-                    df,
-                    bundle,
-                    cohort_summary,
-                    config,
-                    workflow_id=workflow_id,
-                )
-            elif idx < len(saved_examples):
-                st.session_state["active_ai_result"] = saved_examples[idx]
+        col.button(
+            chip_label,
+            key=f"starter_chip_{idx}",
+            width="stretch",
+            on_click=_prefill_ai_question,
+            args=(chip_question,),
+        )
 
     with st.form("ai_question_form"):
         user_question = st.text_input(
             "Ask a question about the synthetic MLTC cohort or a hypothetical patient profile",
             placeholder="Ask about subgroups, risk comparisons, or odds ratios...",
+            key="ai_question_input",
         )
         submitted = st.form_submit_button(
             "Execute",
@@ -378,14 +382,27 @@ def render_ai_analyst_workflow(
         )
 
     if submitted and user_question.strip():
-        run_ai_query(
-            user_question.strip(),
-            df,
-            bundle,
-            cohort_summary,
-            config,
-            workflow_id=workflow_id,
+        query_text = user_question.strip()
+        matched_saved = next(
+            (
+                ex
+                for ex in saved_examples
+                if ex.question.strip().lower() == query_text.lower()
+                and ex.status != "refused_out_of_scope"
+            ),
+            None,
         )
+        if not config.is_configured and matched_saved is not None:
+            st.session_state["active_ai_result"] = matched_saved
+        else:
+            run_ai_query(
+                query_text,
+                df,
+                bundle,
+                cohort_summary,
+                config,
+                workflow_id=workflow_id,
+            )
 
     if "active_ai_result" not in st.session_state and not config.is_configured and saved_examples:
         st.session_state["active_ai_result"] = saved_examples[0]
