@@ -20,7 +20,6 @@ from mltc_risk import (
     predict_patient_risk,
 )
 from mltc_risk.ui.shared import (
-    format_timestamp_short,
     get_active_workflow_context_summary,
     get_cohort_summary,
     get_fitted_bundle,
@@ -30,7 +29,6 @@ from mltc_risk.ui.shared import (
 from mltc_risk.workspace_db import (
     WorkflowNotFoundError,
     WorkflowType,
-    list_workflow_runs,
     log_workflow_run,
 )
 
@@ -293,43 +291,63 @@ def run_ai_query(
     return result
 
 
-def _render_agent_status_bar(config: LLMConfig) -> None:
-    """Render a compact status badge row with an on-demand capabilities & scope popover."""
-    with st.container(horizontal=True, vertical_alignment="center"):
-        if config.is_configured:
-            st.badge(
-                f"Live · {config.model}",
-                icon=":material/bolt:",
-                color="green",
-            )
-        else:
-            st.badge(
-                "Offline replay",
-                icon=":material/history:",
-                color="blue",
-            )
-        st.badge("0 raw rows", icon=":material/shield:", color="gray")
-        with st.popover("Capabilities & scope", icon=":material/info:"):
-            if config.is_configured:
-                st.markdown(f"**Endpoint:** `{config.provider_host}` (`{config.model}`)")
-            else:
-                st.markdown(
-                    "**Mode:** Offline replay (no `LLM_API_KEY` set). "
-                    "Starter chips load saved GLM traces; unsupported questions still run live."
-                )
-            st.markdown(
-                """
-                **In scope (read-only Python tools · 0 raw patient rows):**
-                - `query_filtered_cohort` — aggregated subgroup stats & prevalence
-                - `predict_synthetic_profile_risk` — live adjusted risk comparisons
-                - `get_model_and_cluster_summary` — ORs, 95% CIs, and MLTC clusters
+def _prefill_ai_question(prompt_text: str) -> None:
+    """Populate the AI Analyst question input without auto-executing."""
+    st.session_state["ai_question_input"] = prompt_text
 
-                **Out of scope (refused before LLM call):**
-                - Clinical prescribing, treatment, or diagnostic advice
-                - Fixed time-horizon survival (e.g. 5-year survival curves)
-                - Unmeasured biomarkers (cholesterol, creatinine, BMI, smoking)
-                """
+
+def render_agent_status_badge(config: LLMConfig | None = None) -> None:
+    """Render the live/offline agent status badge."""
+    cfg = config or _get_llm_config()
+    if cfg.is_configured:
+        st.badge(
+            f"Live · {cfg.model}",
+            icon=":material/bolt:",
+            color="green",
+        )
+    else:
+        st.badge(
+            "Offline replay",
+            icon=":material/history:",
+            color="blue",
+        )
+
+
+def render_agent_info_popover(config: LLMConfig | None = None) -> None:
+    """Render an icon-only popover summarizing agent endpoint, tools, and guardrails."""
+    cfg = config or _get_llm_config()
+    with st.popover("", icon=":material/info:", help="Capabilities & scope"):
+        if cfg.is_configured:
+            st.markdown(f"**Endpoint:** `{cfg.provider_host}` (`{cfg.model}`)")
+        else:
+            st.markdown(
+                "**Mode:** Offline replay (no `LLM_API_KEY` set). "
+                "Starter prompts match saved GLM traces; unsupported questions still run live."
             )
+        st.markdown(
+            """
+            **In scope (read-only Python tools · 0 raw patient rows):**
+            - `query_filtered_cohort` — aggregated subgroup stats & prevalence
+            - `predict_synthetic_profile_risk` — live adjusted risk comparisons
+            - `get_model_and_cluster_summary` — ORs, 95% CIs, and MLTC clusters
+
+            **Out of scope (refused before LLM call):**
+            - Clinical prescribing, treatment, or diagnostic advice
+            - Fixed time-horizon survival (e.g. 5-year survival curves)
+            - Unmeasured biomarkers (cholesterol, creatinine, BMI, smoking)
+            """
+        )
+
+
+def _render_agent_status_bar(config: LLMConfig) -> None:
+    """Render status badge and info popover side by side for compact drawer layouts."""
+    with st.container(
+        horizontal=True,
+        horizontal_alignment="distribute",
+        vertical_alignment="center",
+    ):
+        render_agent_status_badge(config)
+        render_agent_info_popover(config)
 
 
 def render_ai_analyst_workflow(
@@ -338,11 +356,9 @@ def render_ai_analyst_workflow(
     bundle: FittedModelBundle,
     cohort_summary: CohortSummary,
 ) -> None:
-    """Render the full-page AI Analyst workflow with starter chips, trace, and run history."""
+    """Render the full-page AI Analyst workflow with starter chips and live trace."""
     config = _get_llm_config()
     saved_examples = get_saved_ai_examples()
-
-    _render_agent_status_bar(config)
 
     chip_specs = [
         (":material/filter_alt: Subgroup: women 70–80, 2+ MLTC", DEFAULT_EXAMPLE_QUESTIONS[0]),
@@ -353,23 +369,19 @@ def render_ai_analyst_workflow(
     for idx, (col, (chip_label, chip_question)) in enumerate(
         zip(chip_cols, chip_specs, strict=True)
     ):
-        if col.button(chip_label, key=f"starter_chip_{idx}", width="stretch"):
-            if config.is_configured or idx == 2:
-                run_ai_query(
-                    chip_question,
-                    df,
-                    bundle,
-                    cohort_summary,
-                    config,
-                    workflow_id=workflow_id,
-                )
-            elif idx < len(saved_examples):
-                st.session_state["active_ai_result"] = saved_examples[idx]
+        col.button(
+            chip_label,
+            key=f"starter_chip_{idx}",
+            width="stretch",
+            on_click=_prefill_ai_question,
+            args=(chip_question,),
+        )
 
     with st.form("ai_question_form"):
         user_question = st.text_input(
             "Ask a question about the synthetic MLTC cohort or a hypothetical patient profile",
             placeholder="Ask about subgroups, risk comparisons, or odds ratios...",
+            key="ai_question_input",
         )
         submitted = st.form_submit_button(
             "Execute",
@@ -378,14 +390,27 @@ def render_ai_analyst_workflow(
         )
 
     if submitted and user_question.strip():
-        run_ai_query(
-            user_question.strip(),
-            df,
-            bundle,
-            cohort_summary,
-            config,
-            workflow_id=workflow_id,
+        query_text = user_question.strip()
+        matched_saved = next(
+            (
+                ex
+                for ex in saved_examples
+                if ex.question.strip().lower() == query_text.lower()
+                and ex.status != "refused_out_of_scope"
+            ),
+            None,
         )
+        if not config.is_configured and matched_saved is not None:
+            st.session_state["active_ai_result"] = matched_saved
+        else:
+            run_ai_query(
+                query_text,
+                df,
+                bundle,
+                cohort_summary,
+                config,
+                workflow_id=workflow_id,
+            )
 
     if "active_ai_result" not in st.session_state and not config.is_configured and saved_examples:
         st.session_state["active_ai_result"] = saved_examples[0]
@@ -405,27 +430,6 @@ def render_ai_analyst_workflow(
                 ):
                     st.session_state["active_ai_result"] = ex
                     st.rerun()
-
-    runs = list_workflow_runs(workflow_id=workflow_id, limit=10)
-    if runs:
-        st.divider()
-        st.subheader("Workflow run history")
-        run_rows = [
-            {
-                "Run time": format_timestamp_short(r.created_at),
-                "Status": r.status,
-                "Question": r.summary,
-                "Verified": r.metrics.get("verified_numbers", "—"),
-                "Latency (ms)": r.metrics.get("latency_ms", "—"),
-            }
-            for r in runs
-        ]
-        st.dataframe(
-            pd.DataFrame(run_rows),
-            width="stretch",
-            hide_index=True,
-            alt="History of recent AI Analyst runs stored in the workspace database",
-        )
 
 
 @st.dialog("AI Analyst", width="large", position="right")

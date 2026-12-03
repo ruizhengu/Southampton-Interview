@@ -208,19 +208,10 @@ def format_timestamp_short(iso_ts: str | None) -> str:
 
 
 def render_sidebar_shell() -> None:
-    """Render the persistent Synthesized-style sidebar context chrome."""
-    summary = get_cohort_summary()
+    """Render the persistent MLTC Studio sidebar chrome."""
     with st.sidebar:
         st.markdown("### :material/biotech: MLTC Studio")
         st.caption("Population health analytics platform")
-
-        with st.container(border=True):
-            st.caption("ACTIVE DATA SOURCE")
-            st.markdown(f"**{DATA_SOURCE_DISPLAY_NAME}**")
-            st.caption(
-                f":green[:material/check_circle: Connected] · Read-only  \n"
-                f"Wave-2 cohort: **{summary.n_wave2_mltc:,}** / {summary.n_total:,} rows"
-            )
 
         with st.popover(
             "Synthetic data demo",
