@@ -166,14 +166,19 @@ def render_risk_modeling_workflow(workflow: WorkflowRecord, bundle: FittedModelB
     """Render logistic regression OR comparisons, ECharts visuals, and MLTC phenotyping clusters."""
     art = bundle.artifact
 
-    st.info(
-        art.plain_english_summary,
-        title=(
-            f"Main finding — Wave-2 complete-case cohort (n = {art.adjusted_categorical.n_obs:,}; "
+    with st.container(horizontal=True, vertical_alignment="center"):
+        st.caption(
+            f"Wave-2 complete-case logistic regression (n = {art.adjusted_categorical.n_obs:,}; "
             f"{art.adjusted_categorical.n_events:,} deaths)"
-        ),
-        icon=":material/insights:",
-    )
+        )
+        with st.popover("Plain-English finding & methods", icon=":material/info:"):
+            st.markdown(art.plain_english_summary)
+            st.divider()
+            st.markdown(
+                f"- **Model choice:** {art.methodology_notes['model_choice']}\n"
+                f"- **Missing data:** {art.methodology_notes['missing_data']}\n"
+                f"- **Clustering:** {art.methodology_notes['clustering']}"
+            )
 
     m1, m2, m3, m4 = st.columns(4)
     m1.metric(
@@ -313,11 +318,14 @@ def render_risk_modeling_workflow(workflow: WorkflowRecord, bundle: FittedModelB
 
 def render_risk_simulation_workflow(workflow: WorkflowRecord, bundle: FittedModelBundle) -> None:
     """Render benchmark synthetic profiles, interactive simulator, and ECharts risk comparison."""
-    st.subheader("Synthetic benchmark profiles (same age & sociodemographics)")
-    st.caption(
-        "Comparing two hypothetical 70-year-old profiles isolates how accumulating long-term "
-        "conditions shifts estimated mortality risk after adjusting for demographics."
-    )
+    with st.container(horizontal=True, vertical_alignment="center"):
+        st.subheader("Synthetic benchmark profiles")
+        with st.popover("How benchmarks work", icon=":material/info:"):
+            st.markdown(
+                "Both hypothetical profiles represent a 70-year-old married woman with upper "
+                "secondary education, isolating how accumulating long-term conditions shifts "
+                "estimated mortality risk after controlling for demographics."
+            )
 
     ex_cols = st.columns(2)
     for idx, (col, pred) in enumerate(
@@ -358,7 +366,7 @@ def render_risk_simulation_workflow(workflow: WorkflowRecord, bundle: FittedMode
             )
             st.space("stretch")
             st.button(
-                f"Load Example {'A' if idx == 0 else 'B'} into simulator",
+                f"Use Example {'A' if idx == 0 else 'B'}",
                 key=f"load_example_{idx}",
                 icon=":material/play_arrow:",
                 width="stretch",
