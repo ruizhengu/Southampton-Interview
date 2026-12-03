@@ -2,6 +2,8 @@
 
 A population-health analytics and bounded AI agent prototype for exploring Multiple Long-Term Conditions (MLTC) mortality risk on synthetic cohort data.
 
+**Live Demo:** [Launch MLTC Studio on Streamlit Community Cloud](https://southampton-interview-2grylxq8rtpjjqheodu5zh.streamlit.app/) *(no API key or local setup required)*
+
 > **Research Demonstration Only — Synthetic Data**  
 > All analyses use synthetic data (`data/interview_dataset_sample.dta`) and are not intended for clinical decision-making.
 
