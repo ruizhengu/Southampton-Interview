@@ -73,10 +73,12 @@ def test_cohort_snapshot_persists_to_sqlite() -> None:
     assert len(runs) == 1
     assert runs[0].metrics["n_matched"] == 9170
 
-    # Per-workflow Run history tab is present alongside the Workspace tab
+    # Per-workflow Run history tab is present and reflects the newly saved snapshot immediately
     tab_labels = [t.label for t in at.tabs]
     assert any("Workspace" in label for label in tab_labels)
     assert any("Run history" in label for label in tab_labels)
+    assert len(at.tabs[1].dataframe) == 1
+    assert len(at.tabs[1].dataframe[0].value) == 1
 
 
 def test_risk_modeling_workflow() -> None:

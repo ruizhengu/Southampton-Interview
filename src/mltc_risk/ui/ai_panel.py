@@ -356,7 +356,7 @@ def render_ai_analyst_workflow(
     bundle: FittedModelBundle,
     cohort_summary: CohortSummary,
 ) -> None:
-    """Render the full-page AI Analyst workflow with starter chips, trace, and run history."""
+    """Render the full-page AI Analyst workflow with starter chips and live trace."""
     config = _get_llm_config()
     saved_examples = get_saved_ai_examples()
 

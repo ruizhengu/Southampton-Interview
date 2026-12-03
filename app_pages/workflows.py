@@ -29,7 +29,6 @@ from mltc_risk.workspace_db import (
     DEFAULT_DATA_SOURCE_ID,
     VALID_WORKFLOW_TYPES,
     WorkflowRecord,
-    WorkflowRunRecord,
     WorkflowType,
     create_workflow,
     delete_workflow,
@@ -203,7 +202,8 @@ _RUN_HISTORY_EMPTY_HINTS: dict[WorkflowType, str] = {
         "to record one."
     ),
     "risk_simulation": (
-        "No scenarios logged yet. Click **Log scenario run** in the Workspace tab to record one."
+        "No scenarios logged yet. Click **Log simulation scenario** in the Workspace tab "
+        "to record one."
     ),
     "ai_analyst": (
         "No queries executed yet. Run a question in the Workspace tab to populate history."
@@ -217,14 +217,13 @@ def _format_run_metrics(metrics: dict[str, object]) -> str:
     return " · ".join(f"{k.replace('_', ' ')}: {v}" for k, v in metrics.items())
 
 
-def _render_workflow_run_history(
-    workflow: WorkflowRecord,
-    runs: list[WorkflowRunRecord],
-) -> None:
+def _render_workflow_run_history(workflow: WorkflowRecord) -> None:
+    runs = list_workflow_runs(workflow_id=workflow.id, limit=25)
     if not runs:
         st.info(_RUN_HISTORY_EMPTY_HINTS[workflow.workflow_type], icon=":material/history:")
         return
 
+    st.caption(f"Showing the {len(runs)} most recent run(s) for this workflow.")
     if workflow.workflow_type == "ai_analyst":
         rows = [
             {
@@ -288,11 +287,10 @@ def _render_workflow_detail(workflow: WorkflowRecord) -> None:
             render_agent_status_badge()
     st.caption(workflow.description)
 
-    runs = list_workflow_runs(workflow_id=workflow.id, limit=25)
     tab_workspace, tab_history = st.tabs(
         [
             ":material/tune: Workspace",
-            f":material/history: Run history ({len(runs)})",
+            ":material/history: Run history",
         ]
     )
 
@@ -312,7 +310,7 @@ def _render_workflow_detail(workflow: WorkflowRecord) -> None:
             )
 
     with tab_history:
-        _render_workflow_run_history(workflow, runs)
+        _render_workflow_run_history(workflow)
 
 
 active_wf_id = st.session_state.get("active_workflow_id")
