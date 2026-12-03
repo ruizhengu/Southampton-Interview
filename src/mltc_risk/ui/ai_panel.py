@@ -20,7 +20,6 @@ from mltc_risk import (
     predict_patient_risk,
 )
 from mltc_risk.ui.shared import (
-    format_timestamp_short,
     get_active_workflow_context_summary,
     get_cohort_summary,
     get_fitted_bundle,
@@ -30,7 +29,6 @@ from mltc_risk.ui.shared import (
 from mltc_risk.workspace_db import (
     WorkflowNotFoundError,
     WorkflowType,
-    list_workflow_runs,
     log_workflow_run,
 )
 
@@ -432,27 +430,6 @@ def render_ai_analyst_workflow(
                 ):
                     st.session_state["active_ai_result"] = ex
                     st.rerun()
-
-    runs = list_workflow_runs(workflow_id=workflow_id, limit=10)
-    if runs:
-        st.divider()
-        st.subheader("Workflow run history")
-        run_rows = [
-            {
-                "Run time": format_timestamp_short(r.created_at),
-                "Status": r.status,
-                "Question": r.summary,
-                "Verified": r.metrics.get("verified_numbers", "—"),
-                "Latency (ms)": r.metrics.get("latency_ms", "—"),
-            }
-            for r in runs
-        ]
-        st.dataframe(
-            pd.DataFrame(run_rows),
-            width="stretch",
-            hide_index=True,
-            alt="History of recent AI Analyst runs stored in the workspace database",
-        )
 
 
 @st.dialog("AI Analyst", width="large", position="right")

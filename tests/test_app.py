@@ -27,12 +27,13 @@ def test_workflow_hub_renders_seeded_workflows() -> None:
     assert not at.exception
     assert at.title[0].value == "Workflows"
 
-    # All 4 seeded starter workflows have an "Open workflow" button
+    # All 4 seeded starter workflows appear in the list with an "Open" button
     button_keys = {b.key for b in at.button if b.key}
     assert "open_wf_wf_cohort_stratification" in button_keys
     assert "open_wf_wf_risk_modeling" in button_keys
     assert "open_wf_wf_risk_simulation" in button_keys
     assert "open_wf_wf_ai_analyst" in button_keys
+    assert not any("recent workflow runs" in s.value.lower() for s in at.subheader)
 
 
 def test_risk_simulation_workflow_and_example_loader() -> None:
@@ -71,6 +72,11 @@ def test_cohort_snapshot_persists_to_sqlite() -> None:
     runs = list_workflow_runs(workflow_id="wf_cohort_stratification")
     assert len(runs) == 1
     assert runs[0].metrics["n_matched"] == 9170
+
+    # Per-workflow Run history tab is present alongside the Workspace tab
+    tab_labels = [t.label for t in at.tabs]
+    assert any("Workspace" in label for label in tab_labels)
+    assert any("Run history" in label for label in tab_labels)
 
 
 def test_risk_modeling_workflow() -> None:

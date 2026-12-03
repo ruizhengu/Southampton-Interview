@@ -29,6 +29,7 @@ from mltc_risk.workspace_db import (
     DEFAULT_DATA_SOURCE_ID,
     VALID_WORKFLOW_TYPES,
     WorkflowRecord,
+    WorkflowRunRecord,
     WorkflowType,
     create_workflow,
     delete_workflow,
@@ -150,64 +151,108 @@ def _render_workflow_hub() -> None:
             "No workflows match your current filter. Try clearing the search or create a new one."
         )
     else:
-        grid = st.grid(2, gap="medium")
         for wf in workflows:
             meta = WORKFLOW_TYPE_META[wf.workflow_type]
-            with grid.cell(), st.container(border=True, height="stretch"):
-                top_l, top_r = st.columns([3, 1], vertical_alignment="center")
-                top_l.badge(meta.label, icon=meta.icon, color=meta.badge_color)
-                if not wf.is_default and top_r.button(
-                    "",
-                    key=f"delete_wf_{wf.id}",
-                    icon=":material/delete:",
-                    help="Delete custom workflow",
-                ):
-                    _confirm_delete_workflow_dialog(wf)
-
-                st.markdown(f"#### {wf.name}")
-                st.caption(wf.description)
-                last_run_str = format_timestamp_short(wf.last_run_at)
-                st.caption(
-                    f":material/database: {DATA_SOURCE_DISPLAY_NAME} · "
-                    f"**{wf.run_count}** run(s) · Last run: {last_run_str}"
+            with st.container(border=True):
+                left_col, meta_col, action_col = st.columns(
+                    [3.4, 1.8, 1.0],
+                    vertical_alignment="center",
                 )
-                st.space("stretch")
-                if st.button(
-                    "Open workflow",
-                    key=f"open_wf_{wf.id}",
-                    icon=":material/arrow_forward:",
-                    width="stretch",
+                with left_col:
+                    with st.container(horizontal=True, vertical_alignment="center"):
+                        st.markdown(f"**{wf.name}**")
+                        st.badge(meta.label, icon=meta.icon, color=meta.badge_color)
+                    st.caption(wf.description)
+                with meta_col:
+                    run_meta = (
+                        f"**{wf.run_count}** run(s) · {format_timestamp_short(wf.last_run_at)}"
+                        if wf.run_count > 0
+                        else "No runs yet"
+                    )
+                    st.caption(f":material/database: {DATA_SOURCE_DISPLAY_NAME}  \n{run_meta}")
+                with (
+                    action_col,
+                    st.container(
+                        horizontal=True,
+                        horizontal_alignment="right",
+                        vertical_alignment="center",
+                    ),
                 ):
-                    st.session_state["active_workflow_id"] = wf.id
-                    st.rerun()
+                    if st.button(
+                        "Open",
+                        key=f"open_wf_{wf.id}",
+                        icon=":material/arrow_forward:",
+                    ):
+                        st.session_state["active_workflow_id"] = wf.id
+                        st.rerun()
+                    if not wf.is_default and st.button(
+                        "",
+                        key=f"delete_wf_{wf.id}",
+                        icon=":material/delete:",
+                        help="Delete custom workflow",
+                    ):
+                        _confirm_delete_workflow_dialog(wf)
 
-    st.divider()
-    st.subheader("Recent workflow runs")
-    recent_runs = list_workflow_runs(limit=10)
-    if not recent_runs:
-        st.caption(
-            "No runs logged yet. Open any workflow and save a snapshot, log a scenario, or "
-            "run the AI Analyst to populate workspace history."
-        )
+
+_RUN_HISTORY_EMPTY_HINTS: dict[WorkflowType, str] = {
+    "cohort_profiling": (
+        "No snapshots saved yet. Click **Save snapshot** in the Workspace tab to record one."
+    ),
+    "risk_modeling": (
+        "No validation runs logged yet. Click **Log model validation run** in the Workspace tab "
+        "to record one."
+    ),
+    "risk_simulation": (
+        "No scenarios logged yet. Click **Log scenario run** in the Workspace tab to record one."
+    ),
+    "ai_analyst": (
+        "No queries executed yet. Run a question in the Workspace tab to populate history."
+    ),
+}
+
+
+def _format_run_metrics(metrics: dict[str, object]) -> str:
+    if not metrics:
+        return "—"
+    return " · ".join(f"{k.replace('_', ' ')}: {v}" for k, v in metrics.items())
+
+
+def _render_workflow_run_history(
+    workflow: WorkflowRecord,
+    runs: list[WorkflowRunRecord],
+) -> None:
+    if not runs:
+        st.info(_RUN_HISTORY_EMPTY_HINTS[workflow.workflow_type], icon=":material/history:")
+        return
+
+    if workflow.workflow_type == "ai_analyst":
+        rows = [
+            {
+                "Run time": format_timestamp_short(r.created_at),
+                "Status": r.status,
+                "Question": r.summary,
+                "Verified": r.metrics.get("verified_numbers", "—"),
+                "Latency (ms)": r.metrics.get("latency_ms", "—"),
+            }
+            for r in runs
+        ]
     else:
         rows = [
             {
-                "Time": format_timestamp_short(r.created_at),
-                "Workflow": r.workflow_name,
-                "Type": WORKFLOW_TYPE_META[r.workflow_type].short_label
-                if r.workflow_type in WORKFLOW_TYPE_META
-                else r.workflow_type,
+                "Run time": format_timestamp_short(r.created_at),
                 "Status": r.status,
                 "Summary": r.summary,
+                "Key metrics": _format_run_metrics(r.metrics),
             }
-            for r in recent_runs
+            for r in runs
         ]
-        st.dataframe(
-            pd.DataFrame(rows),
-            width="stretch",
-            hide_index=True,
-            alt="Recent executions and saved snapshots across all workspace workflows",
-        )
+
+    st.dataframe(
+        pd.DataFrame(rows),
+        width="stretch",
+        hide_index=True,
+        alt=f"Run history for {workflow.name}",
+    )
 
 
 def _render_workflow_detail(workflow: WorkflowRecord) -> None:
@@ -243,22 +288,31 @@ def _render_workflow_detail(workflow: WorkflowRecord) -> None:
             render_agent_status_badge()
     st.caption(workflow.description)
 
-    if workflow.workflow_type == "cohort_profiling":
-        st.divider()
-        render_cohort_profiling_workflow(workflow, get_prepared_cohort())
-    elif workflow.workflow_type == "risk_modeling":
-        st.divider()
-        render_risk_modeling_workflow(workflow, get_fitted_bundle())
-    elif workflow.workflow_type == "risk_simulation":
-        st.divider()
-        render_risk_simulation_workflow(workflow, get_fitted_bundle())
-    else:
-        render_ai_analyst_workflow(
-            workflow.id,
-            get_prepared_cohort(),
-            get_fitted_bundle(),
-            get_cohort_summary(),
-        )
+    runs = list_workflow_runs(workflow_id=workflow.id, limit=25)
+    tab_workspace, tab_history = st.tabs(
+        [
+            ":material/tune: Workspace",
+            f":material/history: Run history ({len(runs)})",
+        ]
+    )
+
+    with tab_workspace:
+        if workflow.workflow_type == "cohort_profiling":
+            render_cohort_profiling_workflow(workflow, get_prepared_cohort())
+        elif workflow.workflow_type == "risk_modeling":
+            render_risk_modeling_workflow(workflow, get_fitted_bundle())
+        elif workflow.workflow_type == "risk_simulation":
+            render_risk_simulation_workflow(workflow, get_fitted_bundle())
+        else:
+            render_ai_analyst_workflow(
+                workflow.id,
+                get_prepared_cohort(),
+                get_fitted_bundle(),
+                get_cohort_summary(),
+            )
+
+    with tab_history:
+        _render_workflow_run_history(workflow, runs)
 
 
 active_wf_id = st.session_state.get("active_workflow_id")
