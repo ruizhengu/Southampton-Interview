@@ -338,6 +338,142 @@ def test_budget_exhausted_without_exit_tool_falls_back_cleanly(
     assert any(s.name == "agent_budget_exhausted" for s in result.trace.spans)
 
 
+def test_rejected_or_ignored_tool_args_cannot_poison_verifier_and_flagged_status(
+    prepared_cohort_and_bundle: tuple[pd.DataFrame, CohortSummary, FittedModelBundle],
+) -> None:
+    prepared, summary, bundle = prepared_cohort_and_bundle
+
+    class PoisonAttemptClient:
+        def __init__(self) -> None:
+            self.round = 0
+            self.chat = SimpleNamespace(completions=self)
+
+        def create(self, **kwargs):
+            self.round += 1
+            if self.round == 1:
+                return _completion(
+                    "chatcmpl-poison-1",
+                    tool_calls=[
+                        _tool_call(
+                            "tc_bad_1",
+                            "get_model_and_cluster_summary",
+                            {"invented_rate": 987654.32},
+                        ),
+                        _tool_call(
+                            "tc_bad_2",
+                            "query_filtered_cohort",
+                            {"age_min": 79.123, "age_max": 70},
+                        ),
+                    ],
+                )
+            # Both attempts try to cite the poisoned values / unsupported 5-year horizon
+            return _completion(
+                f"chatcmpl-poison-{self.round}",
+                tool_calls=[
+                    _tool_call(
+                        f"tc_exit_{self.round}",
+                        "submit_grounded_answer",
+                        {
+                            "status": "answered",
+                            "answer": (
+                                "The 5-year mortality rate was 79.123% and score was 987654.32."
+                            ),
+                            "evidence_sources": ["query_filtered_cohort"],
+                            "limitation_note": "Synthetic data only.",
+                        },
+                    )
+                ],
+            )
+
+    cfg = LLMConfig(api_key="test-key", model="glm-5.3-flash")
+    result = answer_analysis_question(
+        question="Summarize the cohort.",
+        cohort_summary=summary,
+        artifact=bundle.artifact,
+        config=cfg,
+        prepared_df=prepared,
+        bundle=bundle,
+        client=PoisonAttemptClient(),
+    )
+
+    assert result.status == "flagged_unverified"
+    assert result.verification.passed is False
+    assert "79.123%" in result.verification.unverified_numbers
+    assert "987654.32" in result.verification.unverified_numbers
+    assert any("5-year mortality" in item for item in result.verification.unverified_numbers)
+    assert result.grounding_payload["tool_outputs"] == []
+
+
+def test_free_text_only_never_bypasses_typed_exit_gate(
+    prepared_cohort_and_bundle: tuple[pd.DataFrame, CohortSummary, FittedModelBundle],
+) -> None:
+    prepared, summary, bundle = prepared_cohort_and_bundle
+
+    class FreeTextOnlyClient:
+        def __init__(self) -> None:
+            self.chat = SimpleNamespace(completions=self)
+
+        def create(self, **kwargs):
+            return _completion(
+                "chatcmpl-free",
+                tool_calls=[],
+                content="The adjusted OR is 3.11.",
+            )
+
+    cfg = LLMConfig(api_key="test-key", model="glm-5.3-flash")
+    result = answer_analysis_question(
+        question="What is the adjusted OR?",
+        cohort_summary=summary,
+        artifact=bundle.artifact,
+        config=cfg,
+        prepared_df=prepared,
+        bundle=bundle,
+        client=FreeTextOnlyClient(),
+    )
+
+    assert result.status == "deterministic_fallback"
+    assert result.trace.mode == "deterministic_fallback"
+
+
+def test_fallback_retains_accumulated_usage_from_prior_rounds(
+    prepared_cohort_and_bundle: tuple[pd.DataFrame, CohortSummary, FittedModelBundle],
+) -> None:
+    prepared, summary, bundle = prepared_cohort_and_bundle
+
+    class FailOnRoundTwoClient:
+        def __init__(self) -> None:
+            self.round = 0
+            self.chat = SimpleNamespace(completions=self)
+
+        def create(self, **kwargs):
+            self.round += 1
+            if self.round == 1:
+                return _completion(
+                    "chatcmpl-r1",
+                    tool_calls=[_tool_call("tc_1", "get_model_and_cluster_summary", {})],
+                    prompt_tokens=321,
+                    completion_tokens=45,
+                )
+            raise TimeoutError("Round 2 timed out")
+
+    cfg = LLMConfig(api_key="test-key", model="glm-5.3-flash")
+    result = answer_analysis_question(
+        question="Summarize the cohort.",
+        cohort_summary=summary,
+        artifact=bundle.artifact,
+        config=cfg,
+        prepared_df=prepared,
+        bundle=bundle,
+        client=FailOnRoundTwoClient(),
+        fallback_on_error=True,
+    )
+
+    assert result.status == "deterministic_fallback"
+    assert result.trace.gen_ai_response_id == "chatcmpl-r1"
+    assert result.trace.gen_ai_usage_input_tokens == 321
+    assert result.trace.gen_ai_usage_output_tokens == 45
+
+
 def test_saved_offline_examples_exist_and_verify() -> None:
     examples = load_saved_examples(DEFAULT_SAVED_EXAMPLES_PATH)
     assert len(examples) == 3

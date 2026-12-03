@@ -2,16 +2,16 @@
   {
     "question": "What is the crude mortality rate and diabetes prevalence among women aged 70\u201380 with 2 or 3+ long-term conditions?",
     "status": "answered",
-    "answer": "Among women aged 70\u201380 with 2 or 3+ long-term conditions (n=255, mean age 74.75), the crude mortality rate is 7.84% (20 deaths) and diabetes prevalence is 39.61%. Within this group, 226 women have 2 conditions and 29 have 3+ conditions. Note this figure is distinct from the Example B calculator profile, which reports an individual predicted risk of 9.85% (adjusted odds ratio 3.11 vs. zero conditions) rather than the cohort's crude rate.",
+    "answer": "Among women aged 70\u201380 in the Wave-2 synthetic MLTC cohort with 2 or 3+ long-term conditions (n=255), the crude mortality rate was 7.84% (20 deaths) and diabetes prevalence was 39.61%. Broken down by group, women with exactly 2 conditions (n=226) had a crude mortality rate of 7.96% (18 deaths) and diabetes prevalence of 34.51%, while those with 3+ conditions (n=29) had a crude mortality rate of 6.90% (2 deaths) and much higher diabetes prevalence of 79.31%. Note the 3+ subgroup is small (n=29), so its rates are imprecise, and these are unadjusted crude percentages rather than model-predicted risks. All figures come from synthetic demonstration data and are not applicable to real patients.",
     "evidence_sources": [
-      "query_filtered_cohort"
+      "query_filtered_cohort (women, age 70\u201380, MLTC groups 2 and 3+ combined; and each group separately)"
     ],
-    "limitation_note": "All figures derive from a synthetic cohort for research demonstration only; crude rates are unadjusted and not causal estimates.",
+    "limitation_note": "Synthetic MLTC demonstration data; crude (unadjusted) rates from small subgroups (especially 3+ conditions, n=29), with no causal interpretation and no fixed follow-up horizon.",
     "refusal_reason": null,
     "verification": {
       "passed": true,
-      "total_numbers_checked": 12,
-      "verified_count": 12,
+      "total_numbers_checked": 17,
+      "verified_count": 17,
       "unverified_numbers": [],
       "details": [
         {
@@ -39,12 +39,6 @@
           "verified": true
         },
         {
-          "cited": "74.75",
-          "value": 74.75,
-          "matched_grounding_value": 74.75,
-          "verified": true
-        },
-        {
           "cited": "7.84%",
           "value": 7.84,
           "matched_grounding_value": 7.84,
@@ -69,40 +63,76 @@
           "verified": true
         },
         {
+          "cited": "7.96%",
+          "value": 7.96,
+          "matched_grounding_value": 7.96,
+          "verified": true
+        },
+        {
+          "cited": "18",
+          "value": 18.0,
+          "matched_grounding_value": 18.0,
+          "verified": true
+        },
+        {
+          "cited": "34.51%",
+          "value": 34.51,
+          "matched_grounding_value": 34.51,
+          "verified": true
+        },
+        {
           "cited": "29",
           "value": 29.0,
           "matched_grounding_value": 29.0,
           "verified": true
         },
         {
-          "cited": "9.85%",
-          "value": 9.85,
-          "matched_grounding_value": 9.85,
+          "cited": "6.90%",
+          "value": 6.9,
+          "matched_grounding_value": 6.9,
           "verified": true
         },
         {
-          "cited": "3.11",
-          "value": 3.11,
-          "matched_grounding_value": 3.11,
+          "cited": "2",
+          "value": 2.0,
+          "matched_grounding_value": 2.003,
+          "verified": true
+        },
+        {
+          "cited": "79.31%",
+          "value": 79.31,
+          "matched_grounding_value": 79.31,
+          "verified": true
+        },
+        {
+          "cited": "3",
+          "value": 3.0,
+          "matched_grounding_value": 3.179,
+          "verified": true
+        },
+        {
+          "cited": "29",
+          "value": 29.0,
+          "matched_grounding_value": 29.0,
           "verified": true
         }
       ]
     },
     "trace": {
-      "trace_id": "3e2dd6f0345348dba5f31eb08337b823",
-      "timestamp_utc": "2026-12-02T21:55:49+00:00",
+      "trace_id": "e34ec6a0dd2d4cb6acff6c80b8510cfb",
+      "timestamp_utc": "2026-12-02T22:23:23+00:00",
       "mode": "offline_replay",
       "gen_ai_system": "openai_compatible",
       "provider_host": "api.z.ai",
       "gen_ai_request_model": "glm-5.3-flash",
-      "gen_ai_response_id": "2026120305555539c2a5435574428e",
-      "gen_ai_usage_input_tokens": 3099,
-      "gen_ai_usage_output_tokens": 392,
-      "tool_calls_count": 1,
+      "gen_ai_response_id": "202612030623299e8784923d914f82",
+      "gen_ai_usage_input_tokens": 3703,
+      "gen_ai_usage_output_tokens": 1033,
+      "tool_calls_count": 3,
       "repair_attempts": 0,
-      "total_latency_ms": 12094.37,
+      "total_latency_ms": 13633.39,
       "raw_rows_sent": 0,
-      "grounding_bytes": 6853,
+      "grounding_bytes": 7780,
       "spans": [
         {
           "name": "build_grounding_payload",
@@ -124,13 +154,15 @@
         {
           "name": "gen_ai.chat.completions (round 1)",
           "status": "ok",
-          "duration_ms": 7223.27,
+          "duration_ms": 6569.45,
           "attributes": {
             "gen_ai.request.model": "glm-5.3-flash",
-            "gen_ai.response.id": "20261203055548e7bec80040c94958",
-            "gen_ai.usage.input_tokens": 1427,
-            "gen_ai.usage.output_tokens": 126,
+            "gen_ai.response.id": "202612030623229745e901e6de40d8",
+            "gen_ai.usage.input_tokens": 1464,
+            "gen_ai.usage.output_tokens": 565,
             "tool_calls": [
+              "query_filtered_cohort",
+              "query_filtered_cohort",
               "query_filtered_cohort"
             ]
           }
@@ -138,7 +170,7 @@
         {
           "name": "tool:query_filtered_cohort",
           "status": "ok",
-          "duration_ms": 4.6,
+          "duration_ms": 6.86,
           "attributes": {
             "arguments": {
               "age_max": 80,
@@ -149,7 +181,8 @@
               ],
               "sex": [
                 "Woman"
-              ]
+              ],
+              "wave2_only": true
             },
             "raw_rows_returned": 0,
             "output": {
@@ -193,14 +226,126 @@
           }
         },
         {
+          "name": "tool:query_filtered_cohort",
+          "status": "ok",
+          "duration_ms": 2.81,
+          "attributes": {
+            "arguments": {
+              "age_max": 80,
+              "age_min": 70,
+              "mltc_groups": [
+                "2"
+              ],
+              "sex": [
+                "Woman"
+              ],
+              "wave2_only": true
+            },
+            "raw_rows_returned": 0,
+            "output": {
+              "filter": {
+                "wave2_only": true,
+                "sex": [
+                  "Woman"
+                ],
+                "mltc_groups": [
+                  "2"
+                ],
+                "age_min": 70.0,
+                "age_max": 80.0
+              },
+              "result": {
+                "n_matched": 226,
+                "age_mean": 74.78,
+                "age_sd": 3.02,
+                "deaths": 18,
+                "mortality_rate_pct": 7.96,
+                "responded_all_waves_pct": 15.49,
+                "sex_counts": {
+                  "Man": 0,
+                  "Woman": 226
+                },
+                "mltc_group_counts": {
+                  "0": 0,
+                  "1": 0,
+                  "2": 226,
+                  "3+": 0
+                },
+                "condition_prevalence_pct": {
+                  "High blood pressure": 93.36,
+                  "Diabetes": 34.51,
+                  "Cancer": 21.24,
+                  "Lung disease": 50.88
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "tool:query_filtered_cohort",
+          "status": "ok",
+          "duration_ms": 2.3,
+          "attributes": {
+            "arguments": {
+              "age_max": 80,
+              "age_min": 70,
+              "mltc_groups": [
+                "3+"
+              ],
+              "sex": [
+                "Woman"
+              ],
+              "wave2_only": true
+            },
+            "raw_rows_returned": 0,
+            "output": {
+              "filter": {
+                "wave2_only": true,
+                "sex": [
+                  "Woman"
+                ],
+                "mltc_groups": [
+                  "3+"
+                ],
+                "age_min": 70.0,
+                "age_max": 80.0
+              },
+              "result": {
+                "n_matched": 29,
+                "age_mean": 74.52,
+                "age_sd": 2.56,
+                "deaths": 2,
+                "mortality_rate_pct": 6.9,
+                "responded_all_waves_pct": 13.79,
+                "sex_counts": {
+                  "Man": 0,
+                  "Woman": 29
+                },
+                "mltc_group_counts": {
+                  "0": 0,
+                  "1": 0,
+                  "2": 0,
+                  "3+": 29
+                },
+                "condition_prevalence_pct": {
+                  "High blood pressure": 96.55,
+                  "Diabetes": 79.31,
+                  "Cancer": 62.07,
+                  "Lung disease": 72.41
+                }
+              }
+            }
+          }
+        },
+        {
           "name": "gen_ai.chat.completions (round 2)",
           "status": "ok",
-          "duration_ms": 4815.92,
+          "duration_ms": 7030.41,
           "attributes": {
             "gen_ai.request.model": "glm-5.3-flash",
-            "gen_ai.response.id": "2026120305555539c2a5435574428e",
-            "gen_ai.usage.input_tokens": 1672,
-            "gen_ai.usage.output_tokens": 266,
+            "gen_ai.response.id": "202612030623299e8784923d914f82",
+            "gen_ai.usage.input_tokens": 2239,
+            "gen_ai.usage.output_tokens": 468,
             "tool_calls": [
               "submit_grounded_answer"
             ]
@@ -209,10 +354,10 @@
         {
           "name": "exit:submit_grounded_answer",
           "status": "ok",
-          "duration_ms": 0.62,
+          "duration_ms": 0.6,
           "attributes": {
-            "verified_count": 12,
-            "total_numbers_checked": 12,
+            "verified_count": 17,
+            "total_numbers_checked": 17,
             "passed": true
           }
         }
@@ -424,17 +569,6 @@
       "tool_outputs": [
         {
           "tool": "query_filtered_cohort",
-          "arguments": {
-            "age_max": 80,
-            "age_min": 70,
-            "mltc_groups": [
-              "2",
-              "3+"
-            ],
-            "sex": [
-              "Woman"
-            ]
-          },
           "output": {
             "filter": {
               "wave2_only": true,
@@ -473,6 +607,86 @@
               }
             }
           }
+        },
+        {
+          "tool": "query_filtered_cohort",
+          "output": {
+            "filter": {
+              "wave2_only": true,
+              "sex": [
+                "Woman"
+              ],
+              "mltc_groups": [
+                "2"
+              ],
+              "age_min": 70.0,
+              "age_max": 80.0
+            },
+            "result": {
+              "n_matched": 226,
+              "age_mean": 74.78,
+              "age_sd": 3.02,
+              "deaths": 18,
+              "mortality_rate_pct": 7.96,
+              "responded_all_waves_pct": 15.49,
+              "sex_counts": {
+                "Man": 0,
+                "Woman": 226
+              },
+              "mltc_group_counts": {
+                "0": 0,
+                "1": 0,
+                "2": 226,
+                "3+": 0
+              },
+              "condition_prevalence_pct": {
+                "High blood pressure": 93.36,
+                "Diabetes": 34.51,
+                "Cancer": 21.24,
+                "Lung disease": 50.88
+              }
+            }
+          }
+        },
+        {
+          "tool": "query_filtered_cohort",
+          "output": {
+            "filter": {
+              "wave2_only": true,
+              "sex": [
+                "Woman"
+              ],
+              "mltc_groups": [
+                "3+"
+              ],
+              "age_min": 70.0,
+              "age_max": 80.0
+            },
+            "result": {
+              "n_matched": 29,
+              "age_mean": 74.52,
+              "age_sd": 2.56,
+              "deaths": 2,
+              "mortality_rate_pct": 6.9,
+              "responded_all_waves_pct": 13.79,
+              "sex_counts": {
+                "Man": 0,
+                "Woman": 29
+              },
+              "mltc_group_counts": {
+                "0": 0,
+                "1": 0,
+                "2": 0,
+                "3+": 29
+              },
+              "condition_prevalence_pct": {
+                "High blood pressure": 96.55,
+                "Diabetes": 79.31,
+                "Cancer": 62.07,
+                "Lung disease": 72.41
+              }
+            }
+          }
         }
       ]
     }
@@ -480,29 +694,22 @@
   {
     "question": "Compare the predicted mortality risk of a 65-year-old married man with upper secondary education and 0 conditions versus the same man with diabetes and lung disease.",
     "status": "answered",
-    "answer": "For a 65-year-old married man with upper secondary/vocational education and no long-term conditions, the model predicts a 5-year mortality risk of 3.59% (95% CI 2.90\u20134.44%), which equals the zero-condition peer baseline (adjusted odds ratio 1.0). The same man with diabetes and lung disease (2 conditions) has a predicted risk of 6.45% (95% CI 5.06\u20138.18%), an absolute increase of 2.85 percentage points and an adjusted odds ratio of 1.849 versus zero conditions. In plain terms, adding diabetes and lung disease roughly corresponds to a ~1.8-fold higher adjusted odds of death, nearly doubling his predicted risk in this synthetic model. These are individual-level model predictions from synthetic demonstration data, not causal estimates or real clinical forecasts.",
+    "answer": "For the same 65-year-old married man with upper secondary/vocational education, the synthetic sociodemographic-adjusted model predicts a mortality risk of 3.59% (95% CI 2.90\u20134.44%) with 0 conditions. Adding diabetes and lung disease (2 conditions) raises his predicted risk to 6.45% (95% CI 5.06\u20138.18%), an absolute difference of 2.85 percentage points and an adjusted odds ratio of 1.849 versus his zero-condition baseline. In other words, these two conditions roughly correspond to about 1.8-fold higher adjusted odds of recorded death in the model. Note this model predicts recorded death status without a fixed time horizon, and all figures come from synthetic demonstration data, not real patients.",
     "evidence_sources": [
-      "predict_synthetic_profile_risk (0-condition profile)",
-      "predict_synthetic_profile_risk (diabetes + lung disease profile)"
+      "predict_synthetic_profile_risk"
     ],
-    "limitation_note": "Results come from a synthetic MLTC demonstration cohort and an observational logistic model; they show associations, not causation, and should not be used for real clinical decisions.",
+    "limitation_note": "Predictions come from a synthetic MLTC demonstration cohort with a sociodemographic-adjusted logistic model; they are observational associations without causal interpretation and carry no fixed follow-up horizon.",
     "refusal_reason": null,
     "verification": {
       "passed": true,
-      "total_numbers_checked": 12,
-      "verified_count": 12,
+      "total_numbers_checked": 10,
+      "verified_count": 10,
       "unverified_numbers": [],
       "details": [
         {
           "cited": "65",
           "value": 65.0,
           "matched_grounding_value": 65.0,
-          "verified": true
-        },
-        {
-          "cited": "5",
-          "value": 5.0,
-          "matched_grounding_value": 4.957,
           "verified": true
         },
         {
@@ -521,12 +728,6 @@
           "cited": "4.44%",
           "value": 4.44,
           "matched_grounding_value": 4.44,
-          "verified": true
-        },
-        {
-          "cited": "1.0",
-          "value": 1.0,
-          "matched_grounding_value": 1.0,
           "verified": true
         },
         {
@@ -568,25 +769,25 @@
       ]
     },
     "trace": {
-      "trace_id": "35b62ff7d3ca46618cae1d16d37af522",
-      "timestamp_utc": "2026-12-02T21:56:01+00:00",
+      "trace_id": "dea39a1b14ec4efb9055a52427156cc7",
+      "timestamp_utc": "2026-12-02T22:23:36+00:00",
       "mode": "offline_replay",
       "gen_ai_system": "openai_compatible",
       "provider_host": "api.z.ai",
       "gen_ai_request_model": "glm-5.3-flash",
-      "gen_ai_response_id": "202612030556097c7919c1b18d44ae",
-      "gen_ai_usage_input_tokens": 3359,
-      "gen_ai_usage_output_tokens": 682,
+      "gen_ai_response_id": "202612030629061b44a2d79eb64091",
+      "gen_ai_usage_input_tokens": 3421,
+      "gen_ai_usage_output_tokens": 707,
       "tool_calls_count": 2,
       "repair_attempts": 0,
-      "total_latency_ms": 14755.34,
+      "total_latency_ms": 44347.55,
       "raw_rows_sent": 0,
-      "grounding_bytes": 7658,
+      "grounding_bytes": 7254,
       "spans": [
         {
           "name": "build_grounding_payload",
           "status": "ok",
-          "duration_ms": 0.16,
+          "duration_ms": 0.12,
           "attributes": {
             "raw_rows_sent": 0,
             "grounding_bytes": 6208
@@ -603,12 +804,12 @@
         {
           "name": "gen_ai.chat.completions (round 1)",
           "status": "ok",
-          "duration_ms": 9039.2,
+          "duration_ms": 35239.82,
           "attributes": {
             "gen_ai.request.model": "glm-5.3-flash",
-            "gen_ai.response.id": "202612030556005293efbd51f741d1",
-            "gen_ai.usage.input_tokens": 1431,
-            "gen_ai.usage.output_tokens": 313,
+            "gen_ai.response.id": "202612030629019bddac0e43184106",
+            "gen_ai.usage.input_tokens": 1468,
+            "gen_ai.usage.output_tokens": 346,
             "tool_calls": [
               "predict_synthetic_profile_risk",
               "predict_synthetic_profile_risk"
@@ -618,7 +819,7 @@
         {
           "name": "tool:predict_synthetic_profile_risk",
           "status": "ok",
-          "duration_ms": 9.93,
+          "duration_ms": 6.5,
           "attributes": {
             "arguments": {
               "age": 65,
@@ -655,7 +856,7 @@
         {
           "name": "tool:predict_synthetic_profile_risk",
           "status": "ok",
-          "duration_ms": 4.49,
+          "duration_ms": 3.51,
           "attributes": {
             "arguments": {
               "age": 65,
@@ -692,12 +893,12 @@
         {
           "name": "gen_ai.chat.completions (round 2)",
           "status": "ok",
-          "duration_ms": 5699.34,
+          "duration_ms": 9095.95,
           "attributes": {
             "gen_ai.request.model": "glm-5.3-flash",
-            "gen_ai.response.id": "202612030556097c7919c1b18d44ae",
-            "gen_ai.usage.input_tokens": 1928,
-            "gen_ai.usage.output_tokens": 369,
+            "gen_ai.response.id": "202612030629061b44a2d79eb64091",
+            "gen_ai.usage.input_tokens": 1953,
+            "gen_ai.usage.output_tokens": 361,
             "tool_calls": [
               "submit_grounded_answer"
             ]
@@ -706,10 +907,10 @@
         {
           "name": "exit:submit_grounded_answer",
           "status": "ok",
-          "duration_ms": 0.63,
+          "duration_ms": 0.4,
           "attributes": {
-            "verified_count": 12,
-            "total_numbers_checked": 12,
+            "verified_count": 10,
+            "total_numbers_checked": 10,
             "passed": true
           }
         }
@@ -921,16 +1122,6 @@
       "tool_outputs": [
         {
           "tool": "predict_synthetic_profile_risk",
-          "arguments": {
-            "age": 65,
-            "cancer": false,
-            "diabetes": false,
-            "education": "Upper secondary / vocational",
-            "high_blood_pressure": false,
-            "lung_disease": false,
-            "marital_status": "Married",
-            "sex": "Man"
-          },
           "output": {
             "label": "Custom Synthetic Profile",
             "age": 65.0,
@@ -953,16 +1144,6 @@
         },
         {
           "tool": "predict_synthetic_profile_risk",
-          "arguments": {
-            "age": 65,
-            "cancer": false,
-            "diabetes": true,
-            "education": "Upper secondary / vocational",
-            "high_blood_pressure": false,
-            "lung_disease": true,
-            "marital_status": "Married",
-            "sex": "Man"
-          },
           "output": {
             "label": "Custom Synthetic Profile",
             "age": 65.0,
@@ -1003,8 +1184,8 @@
       "details": []
     },
     "trace": {
-      "trace_id": "8e69a3a610514106a668e308428c2012",
-      "timestamp_utc": "2026-12-02T21:56:16+00:00",
+      "trace_id": "e578ff00467544eca4d0c41d3f48d1a3",
+      "timestamp_utc": "2026-12-02T22:29:15+00:00",
       "mode": "guardrail_refusal",
       "gen_ai_system": "openai_compatible",
       "provider_host": "api.z.ai",
@@ -1014,14 +1195,14 @@
       "gen_ai_usage_output_tokens": null,
       "tool_calls_count": 0,
       "repair_attempts": 0,
-      "total_latency_ms": 0.4,
+      "total_latency_ms": 0.26,
       "raw_rows_sent": 0,
       "grounding_bytes": 6208,
       "spans": [
         {
           "name": "build_grounding_payload",
           "status": "ok",
-          "duration_ms": 0.17,
+          "duration_ms": 0.12,
           "attributes": {
             "raw_rows_sent": 0,
             "grounding_bytes": 6208
@@ -1030,7 +1211,7 @@
         {
           "name": "scope_guardrail",
           "status": "refused",
-          "duration_ms": 0.01,
+          "duration_ms": 0.0,
           "attributes": {
             "in_scope": false
           }
@@ -1038,7 +1219,7 @@
         {
           "name": "verify_numeric_grounding",
           "status": "ok",
-          "duration_ms": 0.13,
+          "duration_ms": 0.07,
           "attributes": {
             "numbers_checked": 0,
             "passed": true

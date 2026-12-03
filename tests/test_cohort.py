@@ -116,6 +116,16 @@ def test_summarize_filtered_cohort_handles_all_missing_wave2_rows(
     assert all(val == 0.0 for val in stats.condition_prevalence_pct.values())
 
 
+def test_summarize_filtered_cohort_wave2_false_uses_observed_denominator(
+    prepared_df: pd.DataFrame,
+) -> None:
+    full_stats = summarize_filtered_cohort(prepared_df, CohortFilter(wave2_only=False))
+    wave2_stats = summarize_filtered_cohort(prepared_df, CohortFilter(wave2_only=True))
+    assert full_stats.n_matched == 16_731
+    # Missing condition flags must not dilute prevalence among observed participants
+    assert full_stats.condition_prevalence_pct == wave2_stats.condition_prevalence_pct
+
+
 def test_cohort_filter_validation_errors() -> None:
     with pytest.raises(ValidationError, match="age_min"):
         CohortFilter(age_min=80, age_max=60)

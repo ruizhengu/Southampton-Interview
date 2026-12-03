@@ -321,12 +321,13 @@ def summarize_filtered_cohort(
 
     sex_counts = {label: int((sub["sex_clean"] == label).sum()) for label in SEX_LABELS.values()}
     mltc_group_counts = {grp: int((sub["mltc_group"] == grp).sum()) for grp in MLTC_GROUP_ORDER}
-    condition_prevalence_pct = {
-        CONDITION_DISPLAY_NAMES[col]: round(
-            (int((sub[col].astype("string") == "yes").sum()) / n_matched) * 100, 2
+    condition_prevalence_pct: dict[str, float] = {}
+    for col in MLTC_COLUMNS:
+        observed = int(sub[col].notna().sum())
+        yes_count = int((sub[col].astype("string") == "yes").sum())
+        condition_prevalence_pct[CONDITION_DISPLAY_NAMES[col]] = (
+            round((yes_count / observed) * 100, 2) if observed else 0.0
         )
-        for col in MLTC_COLUMNS
-    }
 
     return FilteredCohortStats(
         n_matched=n_matched,

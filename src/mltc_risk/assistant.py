@@ -47,7 +47,8 @@ STRICT OPERATING RULES:
 3. You MUST finish by calling the `submit_grounded_answer` tool — it is the ONLY valid exit.
 4. Every number you cite in `answer` MUST come directly from the tool outputs returned in this run
    (use exact integer counts and match decimal precision; distinguish odds ratios from predicted
-   mortality risk percentages).
+   mortality risk percentages). NEVER attach a fixed time horizon (e.g. "5-year" or "10-year") to
+   predicted mortality risk — the model predicts recorded death status without a fixed horizon.
 5. If a question asks for clinical/prescribing advice, causal claims, N-year survival curves, or
    variables not present in the dataset, call `submit_grounded_answer` with `status="refused"`
    and explain clearly what the dataset lacks.
@@ -108,6 +109,10 @@ _CONDITION_COUNT_CONTEXT_PATTERN = re.compile(
 )
 _INCREASE_ODDS_CONTEXT_PATTERN = re.compile(
     r"^\s*(?:higher|greater|increased)\s+(?:\w+\s+){0,2}odds\b",
+    re.IGNORECASE,
+)
+_UNSUPPORTED_HORIZON_OUTPUT_PATTERN = re.compile(
+    r"\b(?:\d+|one|two|three|five|ten)\s*-?\s*year\s+(?:mortality|survival)\b",
     re.IGNORECASE,
 )
 
@@ -345,7 +350,9 @@ class AssistantResult(BaseModel):
     """Complete, JSON-serializable output of a bounded grounded-agent query."""
 
     question: str
-    status: Literal["answered", "refused_out_of_scope", "deterministic_fallback"]
+    status: Literal[
+        "answered", "flagged_unverified", "refused_out_of_scope", "deterministic_fallback"
+    ]
     answer: str
     evidence_sources: list[str] = Field(default_factory=list)
     limitation_note: str | None = None
@@ -629,6 +636,13 @@ def _execute_compute_tool(
 ) -> dict[str, Any]:
     """Execute one read-only or compute-only tool locally (never exposing raw patient rows)."""
     if tool_name == "get_model_and_cluster_summary":
+        if raw_args:
+            return {
+                "error": (
+                    "get_model_and_cluster_summary accepts no arguments; "
+                    f"received unexpected keys: {sorted(raw_args)}."
+                )
+            }
         return base_payload
 
     if tool_name == "query_filtered_cohort":
@@ -768,10 +782,11 @@ def answer_analysis_question(
     tool_calls_count = 0
     repair_attempts = 0
     final_answer_text = ""
-    final_status: Literal["answered", "refused_out_of_scope"] = "answered"
+    final_status: Literal["answered", "flagged_unverified", "refused_out_of_scope"] = "answered"
     final_sources: list[str] = []
     final_limitation: str | None = None
     final_verification: VerificationResult | None = None
+    typed_exit_accepted = False
 
     try:
         for round_idx in range(1, MAX_AGENT_ROUNDS + 1):
@@ -916,10 +931,24 @@ def answer_analysis_question(
                                 attributes={"model_refusal": True},
                             )
                         )
+                        typed_exit_accepted = True
                         exited_cleanly = True
                         break
 
                     verification = verify_numeric_grounding(final_answer_text, evidence_pool)
+                    horizon_match = _UNSUPPORTED_HORIZON_OUTPUT_PATTERN.search(final_answer_text)
+                    if horizon_match is not None:
+                        flagged_phrase = horizon_match.group(0)
+                        verification = VerificationResult(
+                            passed=False,
+                            total_numbers_checked=verification.total_numbers_checked,
+                            verified_count=verification.verified_count,
+                            unverified_numbers=[
+                                *verification.unverified_numbers,
+                                f"unsupported horizon '{flagged_phrase}'",
+                            ],
+                            details=verification.details,
+                        )
                     final_verification = verification
                     if verification.passed:
                         spans.append(
@@ -934,6 +963,7 @@ def answer_analysis_question(
                                 },
                             )
                         )
+                        typed_exit_accepted = True
                         exited_cleanly = True
                         break
 
@@ -943,9 +973,10 @@ def answer_analysis_question(
                             "ok": False,
                             "unverified_numbers": verification.unverified_numbers,
                             "instruction": (
-                                "These numbers in your answer do not match any returned tool "
-                                "output. Rewrite `answer` using ONLY exact values returned by "
-                                "the tools and call `submit_grounded_answer` again."
+                                "Your answer failed deterministic grounding checks (unverified "
+                                "numbers or unsupported time horizon). Rewrite `answer` using "
+                                "ONLY exact values returned by the tools, without fixed time "
+                                "horizons like '5-year', and call `submit_grounded_answer` again."
                             ),
                         }
                         messages.append(
@@ -968,6 +999,7 @@ def answer_analysis_question(
                         )
                         continue
 
+                    final_status = "flagged_unverified"
                     spans.append(
                         TraceSpan(
                             name="exit:submit_grounded_answer (budget exhausted)",
@@ -979,6 +1011,7 @@ def answer_analysis_question(
                             },
                         )
                     )
+                    typed_exit_accepted = True
                     exited_cleanly = True
                     break
 
@@ -989,9 +1022,10 @@ def answer_analysis_question(
                     fn_name, parsed_args, base_payload, prepared_df, bundle
                 )
                 tool_ms = round((time.perf_counter() - t_tool) * 1000, 2)
-                evidence_pool["tool_outputs"].append(
-                    {"tool": fn_name, "arguments": parsed_args, "output": tool_output}
-                )
+                tool_succeeded = "error" not in tool_output
+                if tool_succeeded:
+                    # Retain only validated tool outputs (never raw/rejected arguments).
+                    evidence_pool["tool_outputs"].append({"tool": fn_name, "output": tool_output})
                 messages.append(
                     {
                         "role": "tool",
@@ -1002,7 +1036,7 @@ def answer_analysis_question(
                 spans.append(
                     TraceSpan(
                         name=f"tool:{fn_name}",
-                        status="error" if "error" in tool_output else "ok",
+                        status="ok" if tool_succeeded else "error",
                         duration_ms=tool_ms,
                         attributes={
                             "arguments": parsed_args,
@@ -1034,6 +1068,9 @@ def answer_analysis_question(
             mode="deterministic_fallback",
             provider_host=config.provider_host,
             gen_ai_request_model=config.model,
+            gen_ai_response_id=last_response_id,
+            gen_ai_usage_input_tokens=total_in_tokens if has_token_usage else None,
+            gen_ai_usage_output_tokens=total_out_tokens if has_token_usage else None,
             tool_calls_count=tool_calls_count,
             repair_attempts=repair_attempts,
             total_latency_ms=round((time.perf_counter() - trace_start) * 1000, 2),
@@ -1054,7 +1091,7 @@ def answer_analysis_question(
             grounding_payload=evidence_pool,
         )
 
-    if not final_answer_text.strip():
+    if not typed_exit_accepted or not final_answer_text.strip():
         spans.append(
             TraceSpan(
                 name="agent_budget_exhausted",

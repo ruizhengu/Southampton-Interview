@@ -503,13 +503,14 @@ def _render_ai_result(result: AssistantResult) -> None:
                 title="LLM provider unavailable — showing verified deterministic summary",
                 icon=":material/shield:",
             )
+        elif result.status == "flagged_unverified":
+            st.error(
+                f"Flagged unverified claim(s): {', '.join(ver.unverified_numbers)}",
+                title="Numeric grounding verification flagged a mismatch",
+                icon=":material/warning:",
+            )
+            st.markdown(result.answer)
         else:
-            if not ver.passed:
-                st.error(
-                    f"Flagged unverified number(s): {', '.join(ver.unverified_numbers)}",
-                    title="Numeric grounding verification flagged a mismatch",
-                    icon=":material/warning:",
-                )
             st.markdown(result.answer)
 
         if result.evidence_sources:
