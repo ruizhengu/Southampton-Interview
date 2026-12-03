@@ -28,6 +28,7 @@ from mltc_risk.ui.shared import (
     get_saved_ai_examples,
 )
 from mltc_risk.workspace_db import (
+    WorkflowNotFoundError,
     WorkflowType,
     list_workflow_runs,
     log_workflow_run,
@@ -267,21 +268,28 @@ def run_ai_query(
             if result.status == "refused_out_of_scope"
             else ("flagged" if result.status == "flagged_unverified" else "completed")
         )
-        log_workflow_run(
-            workflow_id=workflow_id,
-            status=run_status,
-            summary=result.question[:120],
-            metrics={
-                "mode": result.trace.mode,
-                "latency_ms": round(result.trace.total_latency_ms, 1),
-                "tool_calls": result.trace.tool_calls_count,
-                "verified_numbers": (
-                    f"{result.verification.verified_count}/"
-                    f"{result.verification.total_numbers_checked}"
-                ),
-            },
-            trace_json=result.model_dump_json(),
-        )
+        try:
+            log_workflow_run(
+                workflow_id=workflow_id,
+                status=run_status,
+                summary=result.question[:120],
+                metrics={
+                    "mode": result.trace.mode,
+                    "latency_ms": round(result.trace.total_latency_ms, 1),
+                    "tool_calls": result.trace.tool_calls_count,
+                    "verified_numbers": (
+                        f"{result.verification.verified_count}/"
+                        f"{result.verification.total_numbers_checked}"
+                    ),
+                },
+                trace_json=result.model_dump_json(),
+            )
+        except WorkflowNotFoundError:
+            st.warning(
+                "The AI response is shown below, but this run could not be saved because the "
+                "parent workflow was deleted.",
+                icon=":material/info:",
+            )
     return result
 
 
@@ -421,15 +429,15 @@ def open_ai_assistant_drawer(source_workflow_type: WorkflowType, source_workflow
     )
     st.markdown(mode_badge)
 
-    st.caption("Suggested contextual prompts")
-    for idx, prompt_text in enumerate(ctx["suggested_prompts"]):
-        if st.button(
-            prompt_text,
-            key=f"drawer_prompt_{source_workflow_type}_{idx}",
-            icon=":material/auto_awesome:",
-            width="stretch",
-        ):
-            if config.is_configured:
+    if config.is_configured:
+        st.caption("Suggested contextual prompts")
+        for idx, prompt_text in enumerate(ctx["suggested_prompts"]):
+            if st.button(
+                prompt_text,
+                key=f"drawer_prompt_{source_workflow_type}_{idx}",
+                icon=":material/auto_awesome:",
+                width="stretch",
+            ):
                 run_ai_query(
                     prompt_text,
                     get_prepared_cohort(),
@@ -438,8 +446,18 @@ def open_ai_assistant_drawer(source_workflow_type: WorkflowType, source_workflow
                     config,
                     workflow_id=source_workflow_id,
                 )
-            elif idx < len(saved_examples):
-                st.session_state["active_ai_result"] = saved_examples[idx]
+    elif saved_examples:
+        st.caption("Saved offline replay questions (no API key configured)")
+        for idx, saved_ex in enumerate(saved_examples):
+            if st.button(
+                saved_ex.question,
+                key=f"drawer_saved_{source_workflow_type}_{idx}",
+                icon=":material/history:",
+                width="stretch",
+            ):
+                st.session_state["active_ai_result"] = saved_ex
+    else:
+        st.caption("No saved offline replays available. You can test guardrail refusals below.")
 
     with st.form("drawer_ai_form"):
         drawer_q = st.text_input(

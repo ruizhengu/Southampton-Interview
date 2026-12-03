@@ -63,6 +63,31 @@ def _open_create_workflow_dialog() -> None:
         st.rerun()
 
 
+@st.dialog("Delete custom workflow")
+def _confirm_delete_workflow_dialog(wf: WorkflowRecord) -> None:
+    """Confirm before permanently deleting a custom workflow and its cascaded runs."""
+    st.markdown(f"Delete **{wf.name}**?")
+    st.warning(
+        f"This permanently removes the workflow and all **{wf.run_count}** saved run(s) "
+        "associated with it. This action cannot be undone.",
+        icon=":material/warning:",
+    )
+    c1, c2 = st.columns(2)
+    if c1.button("Cancel", key=f"cancel_delete_{wf.id}", width="stretch"):
+        st.rerun()
+    if c2.button(
+        "Delete permanently",
+        key=f"confirm_delete_{wf.id}",
+        type="primary",
+        icon=":material/delete_forever:",
+        width="stretch",
+    ):
+        delete_workflow(wf.id)
+        if st.session_state.get("active_workflow_id") == wf.id:
+            st.session_state["active_workflow_id"] = None
+        st.rerun()
+
+
 def _render_workflow_hub() -> None:
     header_left, header_right = st.columns([3, 1], vertical_alignment="bottom")
     with header_left:
@@ -122,8 +147,7 @@ def _render_workflow_hub() -> None:
                     icon=":material/delete:",
                     help="Delete custom workflow",
                 ):
-                    delete_workflow(wf.id)
-                    st.rerun()
+                    _confirm_delete_workflow_dialog(wf)
 
                 st.markdown(f"#### {wf.name}")
                 st.caption(wf.description)
@@ -200,18 +224,17 @@ def _render_workflow_detail(workflow: WorkflowRecord) -> None:
     st.caption(workflow.description)
     st.divider()
 
-    bundle = get_fitted_bundle()
     if workflow.workflow_type == "cohort_profiling":
         render_cohort_profiling_workflow(workflow, get_prepared_cohort())
     elif workflow.workflow_type == "risk_modeling":
-        render_risk_modeling_workflow(workflow, bundle)
+        render_risk_modeling_workflow(workflow, get_fitted_bundle())
     elif workflow.workflow_type == "risk_simulation":
-        render_risk_simulation_workflow(workflow, bundle)
+        render_risk_simulation_workflow(workflow, get_fitted_bundle())
     else:
         render_ai_analyst_workflow(
             workflow.id,
             get_prepared_cohort(),
-            bundle,
+            get_fitted_bundle(),
             get_cohort_summary(),
         )
 

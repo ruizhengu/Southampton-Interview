@@ -12,6 +12,11 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
+
+class WorkflowNotFoundError(LookupError):
+    """Raised when logging a run against a workflow that does not exist or was deleted."""
+
+
 WorkflowType = Literal[
     "cohort_profiling",
     "risk_modeling",
@@ -335,22 +340,27 @@ def log_workflow_run(
     run_id = f"run_{uuid4().hex[:10]}"
     now = _utc_now()
     with _connect(db_path) as conn:
-        conn.execute(
-            """
-            INSERT INTO workflow_runs (
-                id, workflow_id, status, summary, metrics_json, trace_json, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                run_id,
-                workflow_id,
-                status,
-                summary,
-                json.dumps(metrics or {}),
-                trace_json,
-                now,
-            ),
-        )
+        try:
+            conn.execute(
+                """
+                INSERT INTO workflow_runs (
+                    id, workflow_id, status, summary, metrics_json, trace_json, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    run_id,
+                    workflow_id,
+                    status,
+                    summary,
+                    json.dumps(metrics or {}),
+                    trace_json,
+                    now,
+                ),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise WorkflowNotFoundError(
+                f"Workflow '{workflow_id}' does not exist or was deleted."
+            ) from exc
         conn.execute(
             "UPDATE workflows SET updated_at = ? WHERE id = ?",
             (now, workflow_id),
@@ -394,7 +404,7 @@ def list_workflow_runs(
     if workflow_id is not None:
         query += " WHERE r.workflow_id = ?"
         params.append(workflow_id)
-    query += " ORDER BY r.created_at DESC LIMIT ?"
+    query += " ORDER BY r.created_at DESC, r.rowid DESC LIMIT ?"
     params.append(limit)
 
     with _connect(db_path) as conn:
